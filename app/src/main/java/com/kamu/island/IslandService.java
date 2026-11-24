@@ -2046,6 +2046,11 @@ public class IslandService extends NotificationListenerService {
                     log("MODE TES: chat saat Poco aktif = " + m);
                     return;
                 }
+                if (i.hasExtra("prioritas")) {
+                    PulauPoco.prioritas = i.getIntExtra("prioritas", 2);
+                    log("MODE TES: prioritas pulau = " + PulauPoco.prioritas);
+                    return;
+                }
                 if (i.getBooleanExtra("tes_pulau", false)) {
                     String j = i.getStringExtra("judul");
                     PulauPoco.tes(IslandService.this, i.getIntExtra("varian", 1), j == null ? "Tes" : j);

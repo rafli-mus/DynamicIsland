@@ -90,6 +90,8 @@ public final class PulauPoco {
 
     static final int ID_CHAT = 7702;
     static final int DURASI_DETIK = 5;
+    /** Prioritas pulau (debug: diubah lewat broadcast TES --ei prioritas N). */
+    static int prioritas = 1;   // 1 = chat jadi pulau utama di atas pulau Poco lain (2 = gelembung kecil)
 
     /** Pengaturan pengguna: chat lewat pulau asli Poco (bawaan: ya). */
     static boolean dipakai(Context c) {
@@ -249,7 +251,7 @@ public final class PulauPoco {
         }
         JSONObject island = new JSONObject()
                 .put("islandProperty", 1)
-                .put("islandPriority", 2)
+                .put("islandPriority", prioritas)
                 .put("islandTimeout", timeoutDetik)
                 .put("islandOrder", false)
                 .put("dismissIsland", true)

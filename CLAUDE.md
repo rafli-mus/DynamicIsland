@@ -262,3 +262,7 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   bersama status bar yang digeser turun (tengah atas). Bawaan sekarang `mode_game2` = "poco" (pil tak
   terlihat saat layar penuh, chat disimpan lalu tampil saat status bar ditarik; perilaku lama v14+).
   Pil kamera selalu tampil ("kecil") & chat 3 detik ("normal") hanya pilihan tambahan. Terbukti di CoC.
+- **Prioritas pulau (`islandPriority`)**: 2 = chat hanya jadi gelembung ikon kecil di samping pulau
+  hotspot; **1 = chat jadi pulau UTAMA** (selebar hotspot, dengan nama), hotspot pindah ke gelembung,
+  lalu kembali sendiri (animasi asli HyperOS, terekam mulus). 3 = tidak tampil. Bawaan v27.7: 1.
+  Debug: `am broadcast -a com.kamu.island.TES --ei prioritas N`.
