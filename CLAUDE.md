@@ -222,3 +222,15 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   Poco (focus notification). Pengguna TIDAK mau memasang/memakai app atau library orang lain
   (jangan sarankan pasang HyperBridge). Pil buatan sendiri (B) jadi cadangan.
 - Belum terbukti: apakah HyperOS menerima focus notification dari `com.kamu.island`.
+- Data HP (ADB 24-11-2026): POCO F7 `25053PC47G` (onyx_global), HyperOS `OS3.0.303.0.WOLIDXM`,
+  region ID (ROM global, tanpa trik XMSF), Android 16, `persist.sys.feature.island=1`, protokol pulau 3.
+  `content call canShowFocus` dari adb shell ditolak (uid 2000); izin hanya bisa dicek dari dalam app.
+- Kabel/port USB sempat terbaca "Unknown USB Device (Device Descriptor Request Failed)" = masalah fisik.
+- v27.1 (A1): `PulauPoco.java` (cek dukungan/izin + `tes()` memasang pulau uji), tombol A/B/C di layar
+  app. Butuh izin `POST_NOTIFICATIONS` (targetSdk 34).
+- **A1 TERBUKTI (24-11-2026)**: pulau asli Poco tampil dari app kita (ikon kiri + judul kanan;
+  `content` di textInfo kanan TIDAK terlihat, hanya `title`). Lebar pulau menyesuaikan isi
+  (judul pendek: [257,31]–[1022,138] px). Pil kita otomatis mengalah (a11y membaca `big_island_view`,
+  content-desc = nama app kita "Dynamic Island"). Saat pulau hotspot sudah aktif, pulau kita tampil
+  sebagai gelembung `small_island_view` di sampingnya. Uji via ADB:
+  `am broadcast -a com.kamu.island.TES --ez tes_pulau true`.

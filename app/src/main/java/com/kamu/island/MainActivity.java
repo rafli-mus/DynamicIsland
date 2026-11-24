@@ -46,6 +46,26 @@ public class MainActivity extends Activity {
         l.addView(tombol("3. Aksesibilitas (disarankan)", () -> startActivity(new Intent(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS))));
 
+        // v27.1 (A1): uji kirim ke pulau ASLI Poco
+        TextView judulPoco = new TextView(this);
+        judulPoco.setText("Pulau Poco asli (uji A1):");
+        judulPoco.setTypeface(Typeface.DEFAULT_BOLD);
+        judulPoco.setPadding(0, 24, 0, 4);
+        l.addView(judulPoco);
+        l.addView(tombol("A. Izinkan notifikasi app", () -> {
+            if (PulauPoco.perluMintaIzinNotif() && checkSelfPermission(
+                    android.Manifest.permission.POST_NOTIFICATIONS)
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
+            } else {
+                startActivity(PulauPoco.intentSetelan(this));
+            }
+        }));
+        l.addView(tombol("B. Setelan notifikasi app (nyalakan 'unggulan')",
+                () -> startActivity(PulauPoco.intentSetelan(this))));
+        l.addView(tombol("C. Tes pulau Poco", () -> PulauPoco.tes(this)));
+        l.addView(tombol("Hapus pulau uji", () -> PulauPoco.hapusTes(this)));
+
         // Pengaturan: cara chat tampil saat pulau Poco aktif
         TextView judulMode = new TextView(this);
         judulMode.setText("Chat masuk saat pulau Poco aktif:");
@@ -101,10 +121,11 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.0\n"
+        String st = "Versi 27.1 (uji A1)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
-                + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n";
+                + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n"
+                + PulauPoco.statusTeks(this);
         if (s != null) st += s.statusTeks();
         return st;
     }

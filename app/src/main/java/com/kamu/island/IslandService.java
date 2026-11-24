@@ -2020,6 +2020,10 @@ public class IslandService extends NotificationListenerService {
                     log("MODE TES: chat saat Poco aktif = " + m);
                     return;
                 }
+                if (i.getBooleanExtra("tes_pulau", false)) {
+                    PulauPoco.tes(IslandService.this);
+                    return;
+                }
                 if (i.getBooleanExtra("dump_sb", false)) {
                     IslandA11y a = IslandA11y.instance;
                     if (a != null) a.dumpStatusBar();
