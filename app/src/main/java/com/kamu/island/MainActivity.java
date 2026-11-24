@@ -1,0 +1,119 @@
+package com.kamu.island;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+public class MainActivity extends Activity {
+    private TextView status, log;
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            perbarui();
+            h.postDelayed(this, 700);
+        }
+    };
+
+    @Override
+    protected void onCreate(Bundle s) {
+        super.onCreate(s);
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setPadding(40, 60, 40, 40);
+
+        TextView info = new TextView(this);
+        info.setText("Tekan tombol 1, 2, lalu 3.\n"
+                + "Kalau izin abu-abu: Info aplikasi > titik tiga > Allow restricted settings.\n"
+                + "Tombol 3 (Aksesibilitas) disarankan: pil hitam pekat, di atas status bar, "
+                + "dan ikut animasi saat panel notifikasi ditarik.");
+        info.setPadding(0, 0, 0, 24);
+        l.addView(info);
+
+        l.addView(tombol("1. Izin tampil di atas aplikasi", () -> startActivity(new Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:" + getPackageName())))));
+        l.addView(tombol("2. Izin akses notifikasi", () -> startActivity(new Intent(
+                Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        l.addView(tombol("3. Aksesibilitas (disarankan)", () -> startActivity(new Intent(
+                Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+
+        // Pengaturan: cara chat tampil saat pulau Poco aktif
+        TextView judulMode = new TextView(this);
+        judulMode.setText("Chat masuk saat pulau Poco aktif:");
+        judulMode.setPadding(0, 24, 0, 4);
+        l.addView(judulMode);
+        final android.content.SharedPreferences pref = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+        android.widget.RadioButton rKamera = new android.widget.RadioButton(this);
+        rKamera.setText("Mengecil ke kamera, lalu tampil chat (utama)");
+        rKamera.setId(1);
+        android.widget.RadioButton rGelembung = new android.widget.RadioButton(this);
+        rGelembung.setText("Gelembung di samping pulau Poco");
+        rGelembung.setId(2);
+        rg.addView(rKamera);
+        rg.addView(rGelembung);
+        rg.check("gelembung".equals(pref.getString("mode_chat_poco", "kamera")) ? 2 : 1);
+        rg.setOnCheckedChangeListener((g, id) -> pref.edit()
+                .putString("mode_chat_poco", id == 2 ? "gelembung" : "kamera").apply());
+        l.addView(rg);
+
+        status = new TextView(this);
+        status.setPadding(0, 24, 0, 16);
+        status.setTypeface(Typeface.MONOSPACE);
+        status.setTextSize(12);
+        l.addView(status);
+
+        l.addView(tombol("Bagikan log (kirim ke Claude)", () -> {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain");
+            i.putExtra(Intent.EXTRA_TEXT, statusTeks() + "\n----- LOG -----\n" + DebugLog.all());
+            startActivity(Intent.createChooser(i, "Bagikan log"));
+        }));
+        l.addView(tombol("Hapus log", DebugLog::clear));
+
+        log = new TextView(this);
+        log.setTypeface(Typeface.MONOSPACE);
+        log.setTextSize(10);
+        log.setTextIsSelectable(true);
+        l.addView(log);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(l);
+        setContentView(sv);
+    }
+
+    private Button tombol(String t, Runnable r) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setAllCaps(false);
+        b.setOnClickListener(v -> r.run());
+        return b;
+    }
+
+    private String statusTeks() {
+        IslandService s = IslandService.instance;
+        String st = "Versi 27.0\n"
+                + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
+                + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
+                + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n";
+        if (s != null) st += s.statusTeks();
+        return st;
+    }
+
+    private void perbarui() {
+        status.setText(statusTeks());
+        log.setText(DebugLog.all());
+    }
+
+    @Override protected void onResume() { super.onResume(); h.post(tick); }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
+}

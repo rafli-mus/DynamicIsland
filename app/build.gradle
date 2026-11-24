@@ -1,0 +1,21 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.kamu.island'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.kamu.island'
+        minSdk 26
+        targetSdk 34
+        versionCode 27
+        versionName '27.0'
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}

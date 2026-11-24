@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Dynamic Island</string>
+    <string name="a11y_desc">Supaya pil Dynamic Island tampil hitam pekat di atas status bar, ikut animasi saat panel notifikasi ditarik, tidak menghalangi sentuhan, dan menempel tepat di posisi Hyper Island bawaan. Aplikasi ini hanya membaca posisi Hyper Island (bukan isi aplikasi lain) dan tidak mengirim data ke mana pun.</string>
+</resources>
