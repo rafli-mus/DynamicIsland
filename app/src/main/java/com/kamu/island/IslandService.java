@@ -515,13 +515,9 @@ public class IslandService extends NotificationListenerService {
     }
 
     /** Lepas semua jendela & jadwal milik layanan ini (dipakai saat ada layanan baru). */
-    void bereskan() {
-        h.removeCallbacksAndMessages(null);
-        if (anim != null) anim.cancel();
-        if (winAnim != null) winAnim.cancel();
-        lepasDetektor();
-        lepasJendela();
-    }
+    void bereskan() { bersihkan(); }
+
+    private BroadcastReceiver penerimaTes;
 
     @Override
     public void onListenerDisconnected() {
@@ -531,7 +527,23 @@ public class IslandService extends NotificationListenerService {
         } catch (Throwable t) {
             DebugLog.error("requestRebind", t);
         }
+        bersihkan();
+    }
+
+    @Override
+    public void onDestroy() {
+        log("Layanan notifikasi dihancurkan");
+        bersihkan();
+        super.onDestroy();
+    }
+
+    /** Lepas SEMUA milik layanan ini: jendela, jadwal, penerima siaran, pemantau. */
+    private void bersihkan() {
         h.removeCallbacksAndMessages(null);
+        if (penerimaTes != null) {
+            try { unregisterReceiver(penerimaTes); } catch (Exception ignored) { }
+            penerimaTes = null;
+        }
         if (anim != null) anim.cancel();
         if (winAnim != null) winAnim.cancel();
         if (netReceiver != null) {
@@ -553,7 +565,8 @@ public class IslandService extends NotificationListenerService {
         } catch (Exception ignored) { }
         lepasDetektor();
         lepasJendela();
-        instance = null;
+        // Layanan lama yang terputus SETELAH layanan baru tersambung tidak boleh menghapus yang baru.
+        if (instance == this) instance = null;
     }
 
     // =================================================================
@@ -2133,6 +2146,20 @@ public class IslandService extends NotificationListenerService {
                     PulauPoco.tes(IslandService.this, i.getIntExtra("varian", 1), j == null ? "Tes" : j);
                     return;
                 }
+                String ketuk = i.getStringExtra("ketuk");
+                String mati = i.getStringExtra("app_mati");
+                if (ketuk != null || mati != null) {
+                    android.content.SharedPreferences p = getSharedPreferences("pengaturan", MODE_PRIVATE);
+                    if (ketuk != null) p.edit().putString("ketuk", ketuk).apply();
+                    if (mati != null) {
+                        java.util.Set<String> ms = new java.util.HashSet<>();
+                        if (!mati.isEmpty()) ms.add(mati);
+                        p.edit().putStringSet("app_mati", ms).apply();
+                    }
+                    log("MODE TES: ketuk = " + p.getString("ketuk", "buka") + ", app_mati = "
+                            + p.getStringSet("app_mati", null));
+                    return;
+                }
                 String cek = i.getStringExtra("cek_chat");   // "paket|judul|judulPercakapan"
                 if (cek != null) {
                     String[] b = cek.split("[|]", -1);
@@ -2164,6 +2191,7 @@ public class IslandService extends NotificationListenerService {
             IntentFilter f = new IntentFilter("com.kamu.island.TES");
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(r, f, Context.RECEIVER_EXPORTED);
             else registerReceiver(r, f);
+            penerimaTes = r;
         } catch (Exception ignored) { }
     }
 
@@ -2344,6 +2372,38 @@ public class IslandService extends NotificationListenerService {
 
     // ---------------------------------------------------------------- v28: Bagian 5 (per app)
 
+    private long bukaTerakhir = 0;
+
+    /**
+     * Pulau chat KITA melebar jadi kartu (pengguna mengetuknya). Mode "buka" (bawaan): langsung buka
+     * chatnya & tutup pulau. Mode "perluas": biarkan kartu (ketuk kartu = buka chat, bawaan HyperOS).
+     */
+    void pulauKitaDiperluas(Rect r) {
+        try {
+            String mode = getSharedPreferences("pengaturan", MODE_PRIVATE).getString("ketuk", "buka");
+            long now = SystemClock.uptimeMillis();
+            if (now - bukaTerakhir < 1500) return;
+            bukaTerakhir = now;
+            log("Pulau chat diketuk (melebar " + r.toShortString() + "), mode ketuk = " + mode);
+            if (!"buka".equals(mode)) return;
+            PendingIntent pi = PulauPoco.ketukTerakhir;
+            if (pi == null) { log("Tidak ada chat untuk dibuka"); return; }
+            Bundle opt = null;
+            if (Build.VERSION.SDK_INT >= 34) {
+                ActivityOptions ao = ActivityOptions.makeBasic();
+                ao.setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                opt = ao.toBundle();
+            }
+            pi.send(this, 0, null, null, null, null, opt);
+            PulauPoco.hapusChat(this);
+            try { getSystemService(NotificationManager.class).cancel(PulauPoco.ID_TES); } catch (Throwable ignored) { }
+            log("Chat dibuka langsung, pulau ditutup");
+        } catch (Throwable t) {
+            DebugLog.error("pulauKitaDiperluas", t);
+        }
+    }
+
     /** App yang pernah mengirim notif yang lolos filter (untuk daftar di layar app). */
     private void catatAppTerlihat(String pkg) {
         android.content.SharedPreferences p = getSharedPreferences("pengaturan", MODE_PRIVATE);
@@ -2491,7 +2551,10 @@ public class IslandService extends NotificationListenerService {
             chatAsliTerakhir = kunci;
             chatAsliTerakhirMs = now;
             antisipasiTitik(1500);
-            if (!PulauPoco.kirimChat(this, sbn.getPackageName(), judul, sbn.getNotification().contentIntent))
+            Bundle exs = sbn.getNotification().extras;
+            CharSequence isiPesan = exs == null ? null : exs.getCharSequence(Notification.EXTRA_TEXT);
+            if (!PulauPoco.kirimChat(this, sbn.getPackageName(), judul,
+                    isiPesan == null ? "" : isiPesan.toString(), sbn.getNotification().contentIntent))
                 return false;
             kunciChatAsli = sbn.getKey();
             cekSbn = sbn;

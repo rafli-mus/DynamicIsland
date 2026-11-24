@@ -10,8 +10,8 @@ android {
         applicationId 'com.kamu.island'
         minSdk 26
         targetSdk 34
-        versionCode 37
-        versionName '27.11'
+        versionCode 38
+        versionName '28.0'
     }
 
     compileOptions {

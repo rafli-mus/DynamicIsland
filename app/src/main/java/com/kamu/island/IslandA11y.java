@@ -242,10 +242,11 @@ public class IslandA11y extends AccessibilityService {
     void dumpAtasAplikasi() {
         try {
             for (AccessibilityWindowInfo w : getWindows()) {
-                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive()) continue;
                 AccessibilityNodeInfo root = w.getRoot();
                 if (root == null) continue;
-                DebugLog.add("DUMP app aktif: " + root.getPackageName());
+                boolean pulau = root.getPackageName() != null && PKG_PULAU.contentEquals(root.getPackageName());
+                if (!pulau && (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive())) continue;
+                DebugLog.add("DUMP " + (pulau ? "jendela pulau" : "app aktif") + ": " + root.getPackageName());
                 ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
                 q.add(root);
                 int batas = 600;
@@ -476,7 +477,7 @@ public class IslandA11y extends AccessibilityService {
                     String id = n.getViewIdResourceName();
                     // Pulau utama & gelembung aktivitas lain: "...island_view"
                     // (mis. big_island_view, small_island_view). Isinya tidak perlu ditelusuri.
-                    if (id != null && id.endsWith("island_view")) {
+                    if (id != null && (id.endsWith("island_view") || id.endsWith("expanded_view"))) {
                         if (n.isVisibleToUser()) {
                             n.getBoundsInScreen(tmp);
                             if (tmp.width() > 20 && tmp.height() > 20) {
@@ -515,8 +516,16 @@ public class IslandA11y extends AccessibilityService {
         }
         pulauSebelum = sekarang;
         String label = getString(R.string.app_name);
-        for (String d : descs) {
-            if (d != null && d.startsWith(label)) { pulauKitaMs = android.os.SystemClock.uptimeMillis(); break; }
+        for (int i = 0; i < descs.size(); i++) {
+            String d = descs.get(i);
+            if (d != null && d.startsWith(label)) {
+                pulauKitaMs = android.os.SystemClock.uptimeMillis();
+                // Pulau melebar jadi kartu (tinggi pulau biasa 107 px) = pengguna mengetuknya.
+                Rect r = semua.get(i);
+                IslandService sv = IslandService.instance;
+                if (r.height() > 180 && sv != null) sv.pulauKitaDiperluas(new Rect(r));
+                break;
+            }
         }
         IslandService s = IslandService.instance;
         if (s != null) s.setPulauPoco(jendelaAda, hasil, desc, gelembung);

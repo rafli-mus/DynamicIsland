@@ -300,9 +300,17 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   tanpa "(2 pesan)", tanpa tanda arah teks). Nama tak terbaca = notif tetap tampil. Terbukti dengan
   `am broadcast -a com.kamu.island.TES --es cek_chat "paket|judul|judulPercakapan"` (WA, IG, Telegram).
   Debug judul: `--ez dump_app true` (hanya area atas layar, bukan isi pesan).
-- **Bagian 5 (v27.11, BELUM DITES)**: pengaturan per app (`app_terlihat` = app yang pernah lolos filter
+- **Bagian 5 (v28.0, dites)**: pengaturan per app (`app_terlihat` = app yang pernah lolos filter
   + app chat terpasang; `app_mati` = dimatikan; dicek di `notifMasuk`). Pilihan ketuk pulau
   (`ketuk` = "buka" bawaan / "perluas": `enableFloat` & `isShowNotification` = true, efeknya di HyperOS
   belum diukur). Sisanya (ukuran, warna, animasi, 2 aktivitas, geser) otomatis dari pulau asli, perlu
   dicek di pemeriksaan menyeluruh: tap pulau -> chat terbuka, geser, panel dibuka, game, rotasi.
 - Setelah pemeriksaan menyeluruh lolos: naikkan ke versi 28.0.
+- **Ketuk pulau asli (diukur)**: HyperOS sendiri MELEBARKAN pulau jadi kartu (`expanded_view` berisi
+  `big_island_view` tinggi ~200 px + `focus_title`/`focus_content` = baseInfo), ketuk kartu = contentIntent.
+  Mode "buka" (bawaan): begitu pulau kita terbaca tinggi > 180 px -> `pulauKitaDiperluas()` kirim
+  contentIntent + tutup pulau (terbukti membuka app). Mode "perluas": kartu berisi nama + pesan.
+  `expanded_view` dihitung sebagai pulau (kalau tidak, pil kita muncul di atas kartu).
+- Dua salinan IslandService bisa hidup bersamaan setelah pemulihan: `bersihkan()` melepas SEMUA
+  (termasuk penerima siaran tes); `instance` hanya dikosongkan oleh salinan yang aktif.
+- **v28.0 (24-11-2026)**: Bagian 1-5 selesai. Uji regresi: panel, chat, 3 jendela, tanpa crash.

@@ -112,7 +112,13 @@ public final class PulauPoco {
     }
 
     /** Kirim chat ke pulau asli: ikon app pengirim + nama pengirim, ketuk = buka chatnya. */
-    static boolean kirimChat(Context c, String pkg, String nama, PendingIntent ketuk) {
+    /** Kartu saat pulau diketuk/melebar: nama asli + potongan pesan (bukan teks berspasi). */
+    private static String kartuJudul, kartuIsi;
+    /** Untuk mode "langsung buka": intent chat terakhir yang dikirim ke pulau asli. */
+    static PendingIntent ketukTerakhir;
+    static long waktuKirimTerakhir;
+
+    static boolean kirimChat(Context c, String pkg, String nama, String isi, PendingIntent ketuk) {
         try {
             buatKanal(c);
             Bitmap ikon = ikonApp(c, pkg);
@@ -121,8 +127,14 @@ public final class PulauPoco {
             boolean perluas = "perluas".equals(c.getSharedPreferences("pengaturan", Context.MODE_PRIVATE)
                     .getString("ketuk", "buka"));
             perluasBerikut = perluas;
+            kartuJudul = nama;
+            kartuIsi = isi == null ? "" : isi;
             Notification n = buat(c, "chat", teks, "", ikon, ketuk, DURASI_DETIK, DURASI_DETIK, 2);
             perluasBerikut = false;
+            kartuJudul = null;
+            kartuIsi = null;
+            ketukTerakhir = ketuk;
+            waktuKirimTerakhir = android.os.SystemClock.uptimeMillis();
             // ID bergantian: kalau pulau chat sebelumnya sedang menutup, memperbarui ID yang sama
             // diabaikan HyperOS (terbukti). Pulau lama ditutup setelah yang baru dipasang.
             NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -184,6 +196,7 @@ public final class PulauPoco {
             Notification n = buat(c, "tes_island", judulTes, varian == 1 ? "Halo dari Dynamic Island" : "",
                     ikon, pi, 10, 5, varian);
             c.getSystemService(NotificationManager.class).notify(ID_TES, n);
+            ketukTerakhir = pi;
             log("Notifikasi pulau uji dipasang (id " + ID_TES + "). Kalau pulau Poco tidak muncul, "
                     + "berarti HyperOS menolak / izin unggulan belum aktif.");
         } catch (Throwable t) {
@@ -289,7 +302,9 @@ public final class PulauPoco {
                 .put("isShowNotification", perluasBerikut)
                 .put("islandFirstFloat", false)
                 .put("reopen", true)
-                .put("baseInfo", new JSONObject().put("type", 2).put("title", judul).put("content", isi))
+                .put("baseInfo", new JSONObject().put("type", 2)
+                        .put("title", kartuJudul != null ? kartuJudul : judul.trim())
+                        .put("content", kartuIsi != null ? kartuIsi : isi))
                 .put("param_island", island);
         String json = new JSONObject().put("param_v2", v2).put("isShowNotification", false).toString();
 
