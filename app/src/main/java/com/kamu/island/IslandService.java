@@ -468,6 +468,13 @@ public class IslandService extends NotificationListenerService {
 
     @Override
     public void onListenerConnected() {
+        IslandService lama = instance;
+        if (lama != null && lama != this) {
+            // Sistem kadang membuat layanan dua kali saat app dihidupkan ulang: bereskan yang lama,
+            // kalau tidak pilnya dobel.
+            log("Layanan notifikasi lama masih ada: jendelanya dilepas");
+            try { lama.bereskan(); } catch (Throwable t) { DebugLog.error("bereskan layanan lama", t); }
+        }
         instance = this;
         log("Layanan notifikasi tersambung");
         log("Status: " + Penjaga.statusTeks(this).replace('\n', ';'));
@@ -486,13 +493,34 @@ public class IslandService extends NotificationListenerService {
             return;
         }
         wmApp = (WindowManager) getSystemService(WINDOW_SERVICE);
-        pasangJendela();
-        pasangDetektorLayarPenuh();
+        if (IslandA11y.instance == null && Penjaga.a11yDiizinkan(this)) {
+            // Proses baru hidup: aksesibilitas biasanya tersambung ~0,2 detik lagi. Tunggu, supaya
+            // tidak sempat memakai jendela biasa (= notifikasi sistem 'ditampilkan di atas aplikasi lain').
+            log("Menunggu aksesibilitas tersambung sebelum memasang pil");
+            h.postDelayed(() -> {
+                if (instance != this || pill != null) return;
+                log("Aksesibilitas belum tersambung 2 detik: pil dipasang dengan jendela biasa");
+                pasangJendela();
+                pasangDetektorLayarPenuh();
+            }, 2000);
+        } else {
+            pasangJendela();
+            pasangDetektorLayarPenuh();
+        }
         pasangPantauPutar();
         pasangPantauJaringan();
         pasangPantauBluetoothDanSenter();
         pasangModeTes();
         h.post(poll);
+    }
+
+    /** Lepas semua jendela & jadwal milik layanan ini (dipakai saat ada layanan baru). */
+    void bereskan() {
+        h.removeCallbacksAndMessages(null);
+        if (anim != null) anim.cancel();
+        if (winAnim != null) winAnim.cancel();
+        lepasDetektor();
+        lepasJendela();
     }
 
     @Override

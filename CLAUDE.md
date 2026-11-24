@@ -287,3 +287,7 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   WhatsApp memasang notifikasi yang sama 2x dalam ~20 ms: chat sama < 1,5 dtk tidak dikirim ulang.
   Foreground service cadangan TIDAK dibuat: layanan notifikasi sudah diikat sistem (tidak butuh FGS),
   dan notifikasi overlay sistem tetap muncul tanpa aksesibilitas apa pun caranya.
+- **Autostart DINYALAKAN pengguna (24-11-2026)**: setelah kill -9, app hidup sendiri ~5 detik kemudian,
+  aksesibilitas tersambung sendiri (tidak Crashed). Pil MENUNGGU aksesibilitas (maks 2 dtk) sebelum
+  dipasang, supaya tidak sempat memakai jendela biasa (notifikasi sistem). Sistem kadang membuat
+  IslandService 2x saat bangkit: instance lama dibereskan (`bereskan()`); terbukti selalu 3 jendela.
