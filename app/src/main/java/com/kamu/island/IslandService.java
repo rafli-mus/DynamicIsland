@@ -2319,6 +2319,9 @@ public class IslandService extends NotificationListenerService {
         Bundle ex = nn.extras;
         CharSequence title = ex == null ? null : ex.getCharSequence(Notification.EXTRA_TITLE);
         if (title == null) { log("Notif " + pkg + " diabaikan: tanpa judul"); return; }
+        // v28 Bagian 5: pengaturan per app
+        catatAppTerlihat(pkg);
+        if (appDimatikan(pkg)) { log("Notif " + pkg + " diabaikan: app dimatikan di pengaturan"); return; }
         String dibuka = chatSedangDibuka(sbn.getPackageName(), ex);
         if (dibuka != null) { log("Notif disembunyikan: chat sedang dibuka (" + dibuka + ")"); return; }
         if (fullscreen && !chatLayarPenuh && "normal".equals(modeGame()) && !yielded
@@ -2337,6 +2340,24 @@ public class IslandService extends NotificationListenerService {
         }
         if (kirimKePulauAsli(sbn, title.toString())) return;
         tampilkanChat(sbn);
+    }
+
+    // ---------------------------------------------------------------- v28: Bagian 5 (per app)
+
+    /** App yang pernah mengirim notif yang lolos filter (untuk daftar di layar app). */
+    private void catatAppTerlihat(String pkg) {
+        android.content.SharedPreferences p = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        java.util.Set<String> s = p.getStringSet("app_terlihat", new java.util.HashSet<>());
+        if (s.contains(pkg)) return;
+        java.util.Set<String> baru = new java.util.HashSet<>(s);
+        baru.add(pkg);
+        p.edit().putStringSet("app_terlihat", baru).apply();
+        log("App baru di daftar pengaturan: " + pkg);
+    }
+
+    private boolean appDimatikan(String pkg) {
+        return getSharedPreferences("pengaturan", MODE_PRIVATE)
+                .getStringSet("app_mati", java.util.Collections.<String>emptySet()).contains(pkg);
     }
 
     // ---------------------------------------------------------------- v28: Bagian 4

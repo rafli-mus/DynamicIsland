@@ -91,7 +91,8 @@ public final class PulauPoco {
     static final int ID_CHAT = 7702;
     static final int DURASI_DETIK = 5;
     /** Prioritas pulau (debug: diubah lewat broadcast TES --ei prioritas N). */
-    static int prioritas = 1;   // 1 = chat jadi pulau utama di atas pulau Poco lain (2 = gelembung kecil)
+    static int prioritas = 1;
+    private static boolean perluasBerikut = false;   // 1 = chat jadi pulau utama di atas pulau Poco lain (2 = gelembung kecil)
 
     /** Pengaturan pengguna: chat lewat pulau asli Poco (bawaan: ya). */
     static boolean dipakai(Context c) {
@@ -116,7 +117,12 @@ public final class PulauPoco {
             buatKanal(c);
             Bitmap ikon = ikonApp(c, pkg);
             String teks = samakanLebar(c, nama);
+            // Bagian 5: "perluas" = ketuk pulau membuka kartu notifikasi melayang (HyperOS), bukan chat.
+            boolean perluas = "perluas".equals(c.getSharedPreferences("pengaturan", Context.MODE_PRIVATE)
+                    .getString("ketuk", "buka"));
+            perluasBerikut = perluas;
             Notification n = buat(c, "chat", teks, "", ikon, ketuk, DURASI_DETIK, DURASI_DETIK, 2);
+            perluasBerikut = false;
             // ID bergantian: kalau pulau chat sebelumnya sedang menutup, memperbarui ID yang sama
             // diabaikan HyperOS (terbukti). Pulau lama ditutup setelah yang baru dipasang.
             NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -279,8 +285,8 @@ public final class PulauPoco {
                 .put("business", bisnis)
                 .put("updatable", true)
                 .put("ticker", judul)
-                .put("enableFloat", false)
-                .put("isShowNotification", false)
+                .put("enableFloat", perluasBerikut)
+                .put("isShowNotification", perluasBerikut)
                 .put("islandFirstFloat", false)
                 .put("reopen", true)
                 .put("baseInfo", new JSONObject().put("type", 2).put("title", judul).put("content", isi))

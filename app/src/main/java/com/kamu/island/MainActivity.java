@@ -115,6 +115,66 @@ public class MainActivity extends Activity {
         }
         l.addView(tombol("Hapus pulau uji", () -> PulauPoco.hapusTes(this)));
 
+        // v28 Bagian 5: ketuk pulau & app yang ditampilkan
+        TextView judulKetuk = new TextView(this);
+        judulKetuk.setText("Saat pulau chat diketuk:");
+        judulKetuk.setTypeface(Typeface.DEFAULT_BOLD);
+        judulKetuk.setPadding(0, 24, 0, 4);
+        l.addView(judulKetuk);
+        final android.content.SharedPreferences prefKetuk = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        android.widget.RadioGroup rgKetuk = new android.widget.RadioGroup(this);
+        android.widget.RadioButton rBuka = new android.widget.RadioButton(this);
+        rBuka.setText("Langsung buka chat (seperti Poco)");
+        rBuka.setId(201);
+        android.widget.RadioButton rPerluas = new android.widget.RadioButton(this);
+        rPerluas.setText("Perluas dulu (kartu notifikasi)");
+        rPerluas.setId(202);
+        rgKetuk.addView(rBuka);
+        rgKetuk.addView(rPerluas);
+        rgKetuk.check("perluas".equals(prefKetuk.getString("ketuk", "buka")) ? 202 : 201);
+        rgKetuk.setOnCheckedChangeListener((g, id) -> {
+            String m = id == 202 ? "perluas" : "buka";
+            prefKetuk.edit().putString("ketuk", m).apply();
+            DebugLog.add("Pengaturan: ketuk pulau = " + m);
+        });
+        l.addView(rgKetuk);
+
+        TextView judulApp = new TextView(this);
+        judulApp.setText("App yang ditampilkan di pulau:");
+        judulApp.setTypeface(Typeface.DEFAULT_BOLD);
+        judulApp.setPadding(0, 24, 0, 4);
+        l.addView(judulApp);
+        java.util.Set<String> terlihat = new java.util.TreeSet<>(prefKetuk.getStringSet("app_terlihat",
+                java.util.Collections.<String>emptySet()));
+        for (String c : new String[]{"com.whatsapp", "com.whatsapp.w4b", "com.instagram.android",
+                "org.telegram.messenger", "com.facebook.orca"}) {
+            try { getPackageManager().getPackageInfo(c, 0); terlihat.add(c); } catch (Exception ignored) { }
+        }
+        if (terlihat.isEmpty()) {
+            TextView kosong = new TextView(this);
+            kosong.setText("(app muncul di sini setelah mengirim notifikasi)");
+            l.addView(kosong);
+        }
+        for (final String pkgApp : terlihat) {
+            android.widget.CheckBox cb = new android.widget.CheckBox(this);
+            String label = pkgApp;
+            try {
+                label = getPackageManager().getApplicationLabel(
+                        getPackageManager().getApplicationInfo(pkgApp, 0)).toString();
+            } catch (Exception ignored) { }
+            cb.setText(label);
+            cb.setChecked(!prefKetuk.getStringSet("app_mati", java.util.Collections.<String>emptySet())
+                    .contains(pkgApp));
+            cb.setOnCheckedChangeListener((b, on) -> {
+                java.util.Set<String> mati = new java.util.HashSet<>(prefKetuk.getStringSet("app_mati",
+                        java.util.Collections.<String>emptySet()));
+                if (on) mati.remove(pkgApp); else mati.add(pkgApp);
+                prefKetuk.edit().putStringSet("app_mati", mati).apply();
+                DebugLog.add("Pengaturan: " + pkgApp + (on ? " DITAMPILKAN" : " dimatikan"));
+            });
+            l.addView(cb);
+        }
+
         // v28 Bagian 3: perilaku saat main game / layar penuh
         TextView judulGame = new TextView(this);
         judulGame.setText("Saat main game (layar penuh):");
@@ -196,7 +256,7 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.10 (chat terbuka disaring)\n"
+        String st = "Versi 27.11 (pengaturan per app)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
                 + Penjaga.statusTeks(this)

@@ -300,3 +300,9 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   tanpa "(2 pesan)", tanpa tanda arah teks). Nama tak terbaca = notif tetap tampil. Terbukti dengan
   `am broadcast -a com.kamu.island.TES --es cek_chat "paket|judul|judulPercakapan"` (WA, IG, Telegram).
   Debug judul: `--ez dump_app true` (hanya area atas layar, bukan isi pesan).
+- **Bagian 5 (v27.11, BELUM DITES)**: pengaturan per app (`app_terlihat` = app yang pernah lolos filter
+  + app chat terpasang; `app_mati` = dimatikan; dicek di `notifMasuk`). Pilihan ketuk pulau
+  (`ketuk` = "buka" bawaan / "perluas": `enableFloat` & `isShowNotification` = true, efeknya di HyperOS
+  belum diukur). Sisanya (ukuran, warna, animasi, 2 aktivitas, geser) otomatis dari pulau asli, perlu
+  dicek di pemeriksaan menyeluruh: tap pulau -> chat terbuka, geser, panel dibuka, game, rotasi.
+- Setelah pemeriksaan menyeluruh lolos: naikkan ke versi 28.0.
