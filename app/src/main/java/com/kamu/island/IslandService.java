@@ -1029,7 +1029,9 @@ public class IslandService extends NotificationListenerService {
             // padahal status bar tetap terlihat (pil sempat berkedip): tunggu >= 650 ms.
             // Layar penuh di aplikasi yang sama (video, foto, game): cukup 200 ms seperti dulu.
             // (Insets jendela detektor tidak dipakai di sini: bisa macet "hilang" di HyperOS 3.)
-            boolean pindahApp = waktuGantiAplikasi >= statusBarHilangSejak - 600;
+            // Hanya saat HP tegak: di game miring, status bar yang hilang sendiri (setelah panel
+            // ditutup) sempat tertahan 650 ms -> pil terlihat sendirian di atas game (terukur).
+            boolean pindahApp = !layarMiring() && waktuGantiAplikasi >= statusBarHilangSejak - 600;
             if (pindahApp && lama < STATUS_BAR_HILANG_MIN_MS) {
                 h.postDelayed(this, 50);
                 return;
