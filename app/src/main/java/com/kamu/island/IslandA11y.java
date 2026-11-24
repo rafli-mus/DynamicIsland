@@ -370,11 +370,12 @@ public class IslandA11y extends AccessibilityService {
             if (i == utama) { hasil = semua.get(i); desc = descs.get(i); }
             else gelembung.add(semua.get(i));
         }
-        String tanda = semua.size() + "|" + descs;
-        if (!tanda.equals(tandaPulau)) {
-            tandaPulau = tanda;
-            pulauBerubahMs = android.os.SystemClock.uptimeMillis();
+        // Ada pulau BARU (bukan sekadar pulau lain yang hilang)?
+        java.util.Set<String> sekarang = new java.util.HashSet<>(descs);
+        for (String d : sekarang) {
+            if (!pulauSebelum.contains(d)) { pulauBaruMs = android.os.SystemClock.uptimeMillis(); break; }
         }
+        pulauSebelum = sekarang;
         String label = getString(R.string.app_name);
         for (String d : descs) {
             if (d != null && d.startsWith(label)) { pulauKitaMs = android.os.SystemClock.uptimeMillis(); break; }
@@ -385,9 +386,9 @@ public class IslandA11y extends AccessibilityService {
 
     /** v28: kapan terakhir pulau Poco berisi notifikasi dari app KITA terlihat (uptime ms). */
     static volatile long pulauKitaMs;
-    /** v28: kapan terakhir isi/jumlah pulau Poco berubah (gelembung kecil bisa tanpa nama app). */
-    static volatile long pulauBerubahMs;
-    private String tandaPulau = "";
+    /** v28: kapan terakhir muncul pulau Poco BARU (gelembung kecil bisa tanpa nama app). */
+    static volatile long pulauBaruMs;
+    private java.util.Set<String> pulauSebelum = new java.util.HashSet<>();
 
     private final java.util.Set<String> idBaru = new java.util.HashSet<>();
 

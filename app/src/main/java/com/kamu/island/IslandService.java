@@ -158,6 +158,7 @@ public class IslandService extends NotificationListenerService {
                     pill.setAlpha(1f);
                     animateTepi(1f, 0);
                     updateTouch();
+                    perbaruiPilKamera();
                 }));
     }
     private final Runnable refreshNow = new Runnable() {
@@ -169,6 +170,7 @@ public class IslandService extends NotificationListenerService {
             if (a != null) a.bacaPulau();   // juga menangkap pergeseran anti burn-in
             refresh();
             perbaruiLebarDiam();
+            perbaruiPilKamera();
             h.postDelayed(this, CEK_ULANG_MS);
         }
     };
@@ -527,6 +529,8 @@ public class IslandService extends NotificationListenerService {
         }
         // Penutup ikon permanen dipasang DULU supaya selalu berada di bawah pil.
         pasangTutupTetap(ctx);
+        if (pilKamera != null) pilKamera.lepas();
+        pilKamera = new PilKamera(ctx);
         try {
             wm.addView(pill, lp);
             log("Pil dipasang, mode: " + (pakaiA11y ? "AKSESIBILITAS" : "biasa"));
@@ -545,6 +549,7 @@ public class IslandService extends NotificationListenerService {
         hapusTutupIkon();
         lepasTutupTetap();
         if (peekWin != null) { peekWin.hapus(); peekWin = null; }
+        if (pilKamera != null) { pilKamera.lepas(); pilKamera = null; }
         if (pill != null) {
             try { wm.removeView(pill); } catch (Exception ignored) { }
             pill = null;
@@ -742,7 +747,7 @@ public class IslandService extends NotificationListenerService {
     }
 
     private void tekanPil() {
-        if (!(expanded || peeking) || fullscreen) return;
+        if (!(expanded || peeking) || (fullscreen && !chatLayarPenuh)) return;
         log("Pil ditekan");
         PendingIntent pi = bukaIntent;
         if (pi != null) {
@@ -1076,6 +1081,9 @@ public class IslandService extends NotificationListenerService {
     public void onConfigurationChanged(android.content.res.Configuration c) {
         super.onConfigurationChanged(c);
         waktuPutar = SystemClock.uptimeMillis();
+        log("Konfigurasi berubah: " + (c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                ? "MIRING" : "TEGAK") + ", layar penuh " + fullscreen);
+        for (int t : new int[]{150, 500, 1000}) h.postDelayed(this::perbaruiPilKamera, t);
         hapusTutupIkon();
         hapusTutupDiam(false);
         // Layar berputar: posisi pulau Poco berubah, baca ulang beberapa kali.
@@ -1177,7 +1185,9 @@ public class IslandService extends NotificationListenerService {
             if (turunAnim != null) turunAnim.cancel();
             turunY = 0;
         }
-        log(fs ? "Layar penuh: pil disembunyikan" : "Status bar tampil: pil ditampilkan");
+        log(fs ? "Layar penuh (detektor kita): pil utama disembunyikan, mode game = " + modeGame()
+                : "Status bar tampil: pil ditampilkan");
+        h.post(this::perbaruiPilKamera);
         if (fs) { hapusTutupIkon(); hapusTutupDiam(false); }
         if (fs) {
             h.removeCallbacks(collapse);
@@ -1283,6 +1293,7 @@ public class IslandService extends NotificationListenerService {
         if (pill == null || open == shadeOpen) return;
         shadeOpen = open;
         log(open ? "Panel notifikasi dibuka" : "Panel notifikasi ditutup");
+        perbaruiPilKamera();
         // Gambar ikon disimpan selama panel terbuka: saat ditutup, ikon langsung bergeser
         // bersama pil yang tumbuh (tanpa menunggu screenshot baru).
         if (open && tutupTetap != null) {
@@ -1442,7 +1453,7 @@ public class IslandService extends NotificationListenerService {
         // kamera, lalu tumbuh seperti pegas ke bentuk barunya.
         final int lebar = expand ? dp(LEBAR_BESAR) : lebarDiam();
         showContent(false);
-        if (expand) mulaiTutupIkon();
+        if (expand && !fullscreen) mulaiTutupIkon();
         susutLaluTumbuh(lebar, expand);
     }
 
@@ -2201,6 +2212,14 @@ public class IslandService extends NotificationListenerService {
         Bundle ex = nn.extras;
         CharSequence title = ex == null ? null : ex.getCharSequence(Notification.EXTRA_TITLE);
         if (title == null) { log("Notif " + pkg + " diabaikan: tanpa judul"); return; }
+        if (fullscreen && !chatLayarPenuh && "normal".equals(modeGame()) && !yielded
+                && peekWin == null && !peeking) {
+            chatDiGame(sbn);
+            return;
+        }
+        if (fullscreen && !chatLayarPenuh && "normal".equals(modeGame()))
+            log("Chat saat game tidak bisa tampil langsung (" + (yielded ? "pulau Poco aktif" : "chat lain tampil")
+                    + "): disimpan");
         if (fullscreen && !chatLayarPenuh) {
             // Main game: simpan dulu, tampil begitu status bar ditarik.
             chatTertunda = sbn;
@@ -2209,6 +2228,52 @@ public class IslandService extends NotificationListenerService {
         }
         if (kirimKePulauAsli(sbn, title.toString())) return;
         tampilkanChat(sbn);
+    }
+
+    // ---------------------------------------------------------------- v28: mode game (Bagian 3)
+
+    private PilKamera pilKamera;
+
+    /** "normal" (pil kecil + chat 3 detik), "kecil" (pil kecil saja), "sembunyi" (cara lama). */
+    String modeGame() {
+        return getSharedPreferences("pengaturan", MODE_PRIVATE).getString("mode_game", "normal");
+    }
+
+    /** Pil di lubang kamera saat layar penuh (posisi dari DisplayCutout, ikut rotasi). */
+    private void perbaruiPilKamera() {
+        try {
+            if (pilKamera == null) return;
+            String alasan = null;
+            if (!fullscreen) alasan = "tidak layar penuh";
+            else if ("sembunyi".equals(modeGame())) alasan = "pengaturan: sembunyikan saat game";
+            else if (shadeOpen) alasan = "panel notifikasi terbuka";
+            else if (chatLayarPenuh || expanded || peeking || peekWin != null) alasan = "chat sedang tampil";
+            else if (!pulauA11y.isEmpty()) alasan = "pulau Poco terlihat";
+            if (alasan == null) pilKamera.munculkan("layar penuh, mode " + modeGame());
+            else pilKamera.sembunyikan(alasan, !fullscreen);
+        } catch (Throwable t) {
+            log("Pil kamera error: " + android.util.Log.getStackTraceString(t));
+        }
+    }
+
+    /** Chat masuk saat game (mode normal): tumbuh di tengah atas 3 detik, lalu kembali ke kamera. */
+    private void chatDiGame(StatusBarNotification sbn) {
+        log("Chat " + sbn.getPackageName() + " saat game: tampil " + (SISA_GAME_MS / 1000)
+                + " detik di tengah atas");
+        if (pilKamera != null) pilKamera.sembunyikan("chat masuk", false);
+        chatLayarPenuh = true;
+        if (anim != null) anim.cancel();
+        if (turunAnim != null) turunAnim.cancel();
+        turunY = 0;
+        lp.width = dp(TITIK_W);
+        lp.height = dp(TITIK_H);
+        pill.setAlpha(1f);
+        pill.setVisibility(View.VISIBLE);
+        lp.alpha = 1f;
+        update();
+        tampilkanChat(sbn);
+        h.removeCallbacks(collapse);
+        h.postDelayed(collapse, SISA_GAME_MS);
     }
 
     // ---------------------------------------------------------------- v28: pulau ASLI Poco
@@ -2221,6 +2286,10 @@ public class IslandService extends NotificationListenerService {
     private boolean kirimKePulauAsli(StatusBarNotification sbn, String judul) {
         try {
             String alasan = PulauPoco.alasanTidakSiap(this);
+            // Pulau asli tidak tampil di dalam game (terbukti di Clash of Clans): pakai pil sendiri.
+            if (alasan == null && (fullscreen || sesiGame || intipGame || getResources().getConfiguration()
+                    .orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE))
+                alasan = "sedang main game / layar miring";
             if (alasan != null) {
                 log("Pulau asli tidak dipakai (" + alasan + "): pakai pil sendiri");
                 return false;
@@ -2251,7 +2320,7 @@ public class IslandService extends NotificationListenerService {
                 return;
             }
             if (IslandA11y.pulauKitaMs >= cekT0) { log("Pulau asli tampil (terbaca)"); return; }
-            if (IslandA11y.pulauBerubahMs >= cekT0) { log("Pulau asli tampil (pulau Poco berubah)"); return; }
+            if (IslandA11y.pulauBaruMs >= cekT0) { log("Pulau asli tampil (ada pulau Poco baru)"); return; }
             log("Pulau asli TIDAK terlihat 1,5 detik: cadangan pil sendiri");
             PulauPoco.hapusChat(IslandService.this);
             tampilkanChat(s);

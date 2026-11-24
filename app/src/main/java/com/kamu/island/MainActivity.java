@@ -95,6 +95,32 @@ public class MainActivity extends Activity {
         }
         l.addView(tombol("Hapus pulau uji", () -> PulauPoco.hapusTes(this)));
 
+        // v28 Bagian 3: perilaku saat main game / layar penuh
+        TextView judulGame = new TextView(this);
+        judulGame.setText("Saat main game (layar penuh):");
+        judulGame.setTypeface(Typeface.DEFAULT_BOLD);
+        judulGame.setPadding(0, 24, 0, 4);
+        l.addView(judulGame);
+        final android.content.SharedPreferences prefGame = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        android.widget.RadioGroup rgGame = new android.widget.RadioGroup(this);
+        String[][] pilihanGame = {{"normal", "Tampil normal (pil kecil + chat 3 detik)"},
+                {"kecil", "Hanya pil kecil (chat muncul saat status bar ditarik)"},
+                {"sembunyi", "Sembunyikan"}};
+        String modeSekarang = prefGame.getString("mode_game", "normal");
+        for (int i = 0; i < pilihanGame.length; i++) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setText(pilihanGame[i][1]);
+            rb.setId(100 + i);
+            rgGame.addView(rb);
+            if (pilihanGame[i][0].equals(modeSekarang)) rgGame.check(100 + i);
+        }
+        rgGame.setOnCheckedChangeListener((g, id) -> {
+            String m = pilihanGame[id - 100][0];
+            prefGame.edit().putString("mode_game", m).apply();
+            DebugLog.add("Pengaturan: saat main game = " + m);
+        });
+        l.addView(rgGame);
+
         // Pengaturan: cara chat tampil saat pulau Poco aktif
         TextView judulMode = new TextView(this);
         judulMode.setText("Chat masuk saat pulau Poco aktif:");
@@ -150,7 +176,7 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.2 (A2: chat ke pulau asli)\n"
+        String st = "Versi 27.4 (mode game)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
                 + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n"
