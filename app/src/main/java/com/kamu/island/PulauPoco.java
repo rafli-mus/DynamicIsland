@@ -117,8 +117,14 @@ public final class PulauPoco {
             Bitmap ikon = ikonApp(c, pkg);
             String teks = samakanLebar(c, nama);
             Notification n = buat(c, "chat", teks, "", ikon, ketuk, DURASI_DETIK, DURASI_DETIK, 2);
-            c.getSystemService(NotificationManager.class).notify(ID_CHAT, n);
-            log("Chat " + pkg + " dikirim ke pulau asli Poco");
+            // ID bergantian: kalau pulau chat sebelumnya sedang menutup, memperbarui ID yang sama
+            // diabaikan HyperOS (terbukti). Pulau lama ditutup setelah yang baru dipasang.
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            int lama = idChat;
+            idChat = lama == ID_CHAT ? ID_CHAT + 1 : ID_CHAT;
+            nm.notify(idChat, n);
+            nm.cancel(lama);
+            log("Chat " + pkg + " dikirim ke pulau asli Poco (id " + idChat + ")");
             return true;
         } catch (Throwable t) {
             log("GAGAL kirim chat ke pulau asli: " + android.util.Log.getStackTraceString(t));
@@ -126,8 +132,14 @@ public final class PulauPoco {
         }
     }
 
+    private static int idChat = ID_CHAT + 1;
+
     static void hapusChat(Context c) {
-        try { c.getSystemService(NotificationManager.class).cancel(ID_CHAT); }
+        try {
+            NotificationManager nm = c.getSystemService(NotificationManager.class);
+            nm.cancel(ID_CHAT);
+            nm.cancel(ID_CHAT + 1);
+        }
         catch (Throwable ignored) { }
     }
 

@@ -177,6 +177,7 @@ public class IslandService extends NotificationListenerService {
 
     // ===== Pulau Poco dibaca langsung lewat aksesibilitas =====
     private static final int JEDA_HILANG_MS = 400; // pulau harus hilang selama ini dulu
+    private static final int JEDA_HILANG_KITA_MS = 120; // pulau chat kita sendiri yang selesai
     private boolean pulauPernahTerbaca = false;    // pembacaan terbukti jalan
     private final Rect pulauA11y = new Rect();     // kosong = pulau Poco tidak tampil
     private String descA11y = "-";
@@ -1529,6 +1530,7 @@ public class IslandService extends NotificationListenerService {
         @Override public void run() {
             if (!antisipasi) return;
             antisipasi = false;
+            titikMenunggu = false;
             if (pill == null || yielded || expanded || peeking || shadeOpen || fullscreen) return;
             log("Pulau Poco tidak muncul: pil kembali");
             tumbuhDariKamera();
@@ -1591,7 +1593,24 @@ public class IslandService extends NotificationListenerService {
         expanded = false;
         updateTouch();
         // Sudah menyusut duluan (antisipasi): biarkan animasinya selesai.
-        if (antisipasi) { antisipasi = false; h.removeCallbacks(batalAntisipasi); return; }
+        if (antisipasi) {
+            antisipasi = false;
+            h.removeCallbacks(batalAntisipasi);
+            if (titikMenunggu) {
+                // Pulau asli mulai tumbuh dari kamera: titik kita lebur ke dalamnya.
+                titikMenunggu = false;
+                log("Titik lebur ke pulau asli (tepi=" + (bg == null ? -1 : bg.getTepi()) + ", lebar=" + lp.width
+                        + ", alpha=" + pill.getAlpha() + "/" + lp.alpha + ")");
+                if (anim != null) anim.cancel();
+                // Transparan DULU: kalau langsung INVISIBLE, animasi keluar jendela masih
+                // menampilkan gambar terakhir (titik bercincin) ~0,3 detik di atas pulau asli.
+                pill.setAlpha(0f);
+                h.postDelayed(() -> {
+                    if (pill != null && yielded && !peeking && !expanded) pill.setVisibility(View.INVISIBLE);
+                }, 50);
+            }
+            return;
+        }
         // Pulau Poco sudah keburu tumbuh (tanpa antisipasi): pil kita langsung lebur ke kamera,
         // tanpa cincin, supaya tidak terlihat menumpuk di atas isi pulau Poco.
         showContent(false);
@@ -2089,9 +2108,13 @@ public class IslandService extends NotificationListenerService {
         if (IslandA11y.instance != null && (pulauPernahTerbaca || statusBarPernahTerbaca)) {
             if (!pulauA11y.isEmpty()) return "pulau Poco: " + descA11y;
             long sejak = SystemClock.uptimeMillis() - pulauHilangSejak;
-            if (yielded && sejak < JEDA_HILANG_MS) {
+            // v27.8: pulau chat KITA yang selesai pasti tidak berkedip: pil langsung tumbuh dari titik
+            // kamera begitu titik pulau asli hilang (tanpa frame kosong di antaranya).
+            int jeda = descA11y != null && descA11y.startsWith(getString(R.string.app_name))
+                    ? JEDA_HILANG_KITA_MS : JEDA_HILANG_MS;
+            if (yielded && sejak < jeda) {
                 h.removeCallbacks(refreshNow);
-                h.postDelayed(refreshNow, JEDA_HILANG_MS - sejak + 20);
+                h.postDelayed(refreshNow, jeda - sejak + 20);
                 return alasanYield;
             }
             // Pulau Poco hilang tapi pemicunya masih ada (hotspot tersambung, musik, dll.):
@@ -2303,7 +2326,9 @@ public class IslandService extends NotificationListenerService {
                 log("Pulau asli tidak dipakai (" + alasan + "): pakai pil sendiri");
                 return false;
             }
-            antisipasiPoco(1500);
+            // Pulau asli baru mulai tumbuh ~0,4 detik setelah notifikasi dipasang. Pil menyusut
+            // (~0,11 detik) menjelang saat itu supaya tidak ada jeda kosong di antaranya.
+            antisipasiTitik(1500);
             if (!PulauPoco.kirimChat(this, sbn.getPackageName(), judul, sbn.getNotification().contentIntent))
                 return false;
             kunciChatAsli = sbn.getKey();
@@ -2317,6 +2342,56 @@ public class IslandService extends NotificationListenerService {
             return false;
         }
     }
+
+    /** Pil sudah jadi titik bercincin di kamera, menunggu pulau asli tumbuh dari situ. */
+    private boolean titikMenunggu = false;
+
+    /**
+     * Seperti HyperOS saat isi pulau berganti: pil menyusut jadi titik bercincin di kamera dan
+     * BERHENTI di situ sampai pulau asli mulai tumbuh (HyperOS butuh 0,25-0,4 detik, berubah-ubah),
+     * lalu titik lebur ke dalam pulau asli. Tanpa jeda kosong dan tanpa bertindih.
+     */
+    private void antisipasiTitik(long batasMs) {
+        if (pill == null || yielded || expanded || peeking || shadeOpen || fullscreen
+                || peekWin != null || tesAbaikanPoco) return;
+        if (pill.getVisibility() != View.VISIBLE || lp.alpha <= 0f) return;
+        if (IslandA11y.instance == null || !pulauPernahTerbaca) return;
+        antisipasi = true;
+        titikMenunggu = true;
+        log("Chat ke pulau asli: pil jadi titik bercincin, menunggu pulau asli tumbuh");
+        hapusTutupDiam(false);
+        showContent(false);
+        animateTepi(1f, 0);
+        animate(dp(TITIK_W), dp(TITIK_H), 1f, 150, new DecelerateInterpolator(1.5f), null);
+        h.removeCallbacks(batalAntisipasi);
+        h.postDelayed(batalAntisipasi, batasMs);
+        // Baca pulau asli tiap frame selama menunggu (event aksesibilitas telat ~0,1 detik),
+        // supaya titik kita hilang begitu pulau asli mulai tumbuh.
+        h.removeCallbacks(pantauTitik);
+        h.postDelayed(pantauTitik, 120);
+        // Cincin titik terlihat ~0,2 detik (seperti Poco), lalu memudar: titik hitam polos tidak
+        // terlihat di atas lubang kamera maupun di dalam pulau asli yang tumbuh (sama-sama hitam).
+        // Aksesibilitas baru melaporkan pulau asli saat hampir penuh, jadi jangan menunggu itu.
+        h.removeCallbacks(pudarCincinTitik);
+        h.postDelayed(pudarCincinTitik, 300);
+    }
+
+    private final Runnable pudarCincinTitik = () -> {
+        log("Cincin titik memudar (menunggu=" + titikMenunggu + ", tepi=" + (bg == null ? -1 : bg.getTepi())
+                + ", lebar=" + lp.width + ", terlihat=" + (pill != null && pill.getVisibility() == View.VISIBLE) + ")");
+        if (titikMenunggu) animateTepi(0f, 80);
+    };
+
+    private final Runnable pantauTitik = new Runnable() {
+        @Override public void run() {
+            if (!titikMenunggu || yielded) return;
+            IslandA11y a = IslandA11y.instance;
+            if (a == null) return;
+            a.bacaPulau();
+            refresh();
+            if (titikMenunggu && !yielded) h.postDelayed(this, 16);
+        }
+    };
 
     /** Pulau asli ternyata tidak muncul (ditolak HyperOS)? Tampilkan lewat pil sendiri. */
     private final Runnable cekPulauAsli = new Runnable() {
@@ -2388,7 +2463,7 @@ public class IslandService extends NotificationListenerService {
             peekOverPoco();
             return;
         }
-        if (antisipasi) { antisipasi = false; h.removeCallbacks(batalAntisipasi); }
+        if (antisipasi) { antisipasi = false; titikMenunggu = false; h.removeCallbacks(batalAntisipasi); }
         if (!expanded) {
             animateTo(true);
         } else {

@@ -266,3 +266,12 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   hotspot; **1 = chat jadi pulau UTAMA** (selebar hotspot, dengan nama), hotspot pindah ke gelembung,
   lalu kembali sendiri (animasi asli HyperOS, terekam mulus). 3 = tidak tampil. Bawaan v27.7: 1.
   Debug: `am broadcast -a com.kamu.island.TES --ei prioritas N`.
+- **Animasi pil kecil <-> pulau asli (v27.8, terekam 30 fps)**: HyperOS mulai menumbuhkan pulau chat
+  0,25-0,4 detik setelah notifikasi (berubah-ubah) -> menebak waktu GAGAL (jeda kosong / bertindih).
+  Solusi `antisipasiTitik()`: pil langsung jadi titik bercincin dan MENUNGGU; saat pulau terbaca,
+  pil dibuat alpha 0 DULU lalu INVISIBLE 50 ms kemudian. Langsung INVISIBLE = animasi keluar jendela
+  menampilkan gambar terakhir (cincin) ~0,3 detik di atas pulau asli (terbukti). Aksesibilitas baru
+  melaporkan pulau saat sudah hampir penuh (~0,1-0,15 detik telat), baca tiap 16 ms tidak membantu.
+  Balik: jeda pulau kita hilang -> pil tumbuh 120 ms (`JEDA_HILANG_KITA_MS`), pulau lain tetap 400 ms.
+- **ID notifikasi bergantian (7702/7703)**: memperbarui ID yang sama saat pulau chat lama sedang menutup
+  DIABAIKAN HyperOS (terbukti, cadangan pil sendiri sempat terpakai).
