@@ -2133,6 +2133,23 @@ public class IslandService extends NotificationListenerService {
                     PulauPoco.tes(IslandService.this, i.getIntExtra("varian", 1), j == null ? "Tes" : j);
                     return;
                 }
+                String cek = i.getStringExtra("cek_chat");   // "paket|judul|judulPercakapan"
+                if (cek != null) {
+                    String[] b = cek.split("[|]", -1);
+                    Bundle ex = new Bundle();
+                    ex.putCharSequence(Notification.EXTRA_TITLE, b.length > 1 ? b[1] : "");
+                    if (b.length > 2 && !b[2].isEmpty()) ex.putCharSequence(Notification.EXTRA_CONVERSATION_TITLE, b[2]);
+                    IslandA11y a = IslandA11y.instance;
+                    String[] t = a == null ? null : a.chatTerbuka();
+                    log("TES cek_chat '" + cek + "': layar = " + (t == null ? "bukan app chat" : java.util.Arrays.toString(t))
+                            + " -> " + (chatSedangDibuka(b[0], ex) != null ? "DISEMBUNYIKAN" : "tampil"));
+                    return;
+                }
+                if (i.getBooleanExtra("dump_app", false)) {
+                    IslandA11y a = IslandA11y.instance;
+                    if (a != null) a.dumpAtasAplikasi();
+                    return;
+                }
                 if (i.getBooleanExtra("dump_sb", false)) {
                     IslandA11y a = IslandA11y.instance;
                     if (a != null) a.dumpStatusBar();
@@ -2302,6 +2319,8 @@ public class IslandService extends NotificationListenerService {
         Bundle ex = nn.extras;
         CharSequence title = ex == null ? null : ex.getCharSequence(Notification.EXTRA_TITLE);
         if (title == null) { log("Notif " + pkg + " diabaikan: tanpa judul"); return; }
+        String dibuka = chatSedangDibuka(sbn.getPackageName(), ex);
+        if (dibuka != null) { log("Notif disembunyikan: chat sedang dibuka (" + dibuka + ")"); return; }
         if (fullscreen && !chatLayarPenuh && "normal".equals(modeGame()) && !yielded
                 && peekWin == null && !peeking) {
             chatDiGame(sbn);
@@ -2318,6 +2337,55 @@ public class IslandService extends NotificationListenerService {
         }
         if (kirimKePulauAsli(sbn, title.toString())) return;
         tampilkanChat(sbn);
+    }
+
+    // ---------------------------------------------------------------- v28: Bagian 4
+
+    /**
+     * Notif ini dari chat yang SEDANG dibuka di layar? Kembalikan nama chatnya, null = tidak.
+     * App sama tapi nama chat tidak terbaca -> null (notif tetap tampil).
+     */
+    private String chatSedangDibuka(String pkgNotif, Bundle ex) {
+        try {
+            IslandA11y a = IslandA11y.instance;
+            if (a == null) return null;
+            String[] t = a.chatTerbuka();
+            if (t == null || !t[0].equals(pkgNotif)) return null;
+            if (t.length < 2) {
+                log("Chat " + pkgNotif + " sedang dibuka tapi namanya tidak terbaca: notif tetap tampil");
+                return null;
+            }
+            java.util.List<String> calon = new java.util.ArrayList<>();
+            for (String k : new String[]{Notification.EXTRA_CONVERSATION_TITLE, Notification.EXTRA_TITLE,
+                    Notification.EXTRA_SUB_TEXT}) {
+                CharSequence v = ex == null ? null : ex.getCharSequence(k);
+                if (v != null) calon.add(v.toString());
+            }
+            for (int i = 1; i < t.length; i++) {
+                String chat = normal(t[i]);
+                if (chat.isEmpty()) continue;
+                for (String c : calon) {
+                    String n = normal(c);
+                    // Pribadi: "Nama". Grup WA: "Grup: Pengirim" / "Pengirim @ Grup" / judul percakapan = grup.
+                    if (n.equals(chat) || n.startsWith(chat + ":") || n.endsWith("@ " + chat)
+                            || n.endsWith("@" + chat)) return t[i];
+                }
+            }
+            log("Chat terbuka di " + pkgNotif + " (" + t[1] + ") bukan pengirim notif ini: tetap tampil");
+        } catch (Throwable e) {
+            DebugLog.error("chatSedangDibuka", e);
+        }
+        return null;
+    }
+
+    /** Huruf kecil, tanpa tanda arah teks / '@' di depan / "(2 pesan)" di belakang, spasi dirapikan. */
+    static String normal(String s) {
+        if (s == null) return "";
+        String t = s.replaceAll("[\u200E\u200F\u202A-\u202E\u2066-\u2069]", "")
+                .replaceAll("\\s*\\(\\d+\\s*[^)]*\\)\\s*$", "")
+                .replaceAll("\\s+", " ").trim().toLowerCase(java.util.Locale.ROOT);
+        while (t.startsWith("@")) t = t.substring(1);
+        return t;
     }
 
     // ---------------------------------------------------------------- v28: mode game (Bagian 3)

@@ -291,3 +291,12 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   aksesibilitas tersambung sendiri (tidak Crashed). Pil MENUNGGU aksesibilitas (maks 2 dtk) sebelum
   dipasang, supaya tidak sempat memakai jendela biasa (notifikasi sistem). Sistem kadang membuat
   IslandService 2x saat bangkit: instance lama dibereskan (`bereskan()`); terbukti selalu 3 jendela.
+- **Bagian 4 (v27.10)**: notif dari chat yang SEDANG dibuka tidak ditampilkan (`chatSedangDibuka()` +
+  `IslandA11y.chatTerbuka()`). Nama chat (diukur di HP pengguna): WA/WA Business
+  `:id/conversation_contact_name` (juga grup); IG DM `:id/header_title` (+ `header_subtitle` = username;
+  JANGAN `igds_action_bar_title` = akun sendiri di inbox); Telegram/Messenger tanpa ID -> TextView
+  paling atas di header (top<360, left>150) HANYA kalau ada tombol "Kembali". Cocok kalau judul /
+  judul percakapan / subteks sama, "Nama:..." atau "...@ Nama"; dinormalisasi (huruf kecil, tanpa '@',
+  tanpa "(2 pesan)", tanpa tanda arah teks). Nama tak terbaca = notif tetap tampil. Terbukti dengan
+  `am broadcast -a com.kamu.island.TES --es cek_chat "paket|judul|judulPercakapan"` (WA, IG, Telegram).
+  Debug judul: `--ez dump_app true` (hanya area atas layar, bukan isi pesan).

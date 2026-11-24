@@ -152,6 +152,125 @@ public class IslandA11y extends AccessibilityService {
         return null;
     }
 
+    // ---------------------------------------------------------------- Bagian 4: chat yang sedang dibuka
+
+    /** App chat yang didukung -> ID elemen judul percakapan (null = cari teks paling atas di header). */
+    private static final String[][] APP_CHAT = {
+            {"com.whatsapp", "com.whatsapp:id/conversation_contact_name"},
+            {"com.whatsapp.w4b", "com.whatsapp.w4b:id/conversation_contact_name"},
+            {"com.instagram.android", "com.instagram.android:id/header_title|com.instagram.android:id/header_subtitle"},
+            {"org.telegram.messenger", null},
+            {"org.telegram.messenger.web", null},
+            {"com.facebook.orca", null},
+    };
+
+    /**
+     * Chat yang sedang terbuka di layar: {paket, nama1, nama2...}. null = tidak ada app chat di depan.
+     * Kalau app chat di depan tapi nama tidak terbaca: {paket} saja (jangan sembunyikan notif).
+     */
+    String[] chatTerbuka() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive()) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null || root.getPackageName() == null) continue;
+                String pkg = root.getPackageName().toString();
+                String ids = null;
+                boolean dikenal = false;
+                for (String[] a : APP_CHAT) if (a[0].equals(pkg)) { dikenal = true; ids = a[1]; }
+                if (!dikenal) return null;
+                java.util.List<String> nama = new java.util.ArrayList<>();
+                nama.add(pkg);
+                if (ids != null) {
+                    for (String id : ids.split("[|]")) {
+                        for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(id)) {
+                            if (!n.isVisibleToUser()) continue;
+                            CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
+                            if (t != null && t.toString().trim().length() > 0) nama.add(t.toString().trim());
+                        }
+                    }
+                } else {
+                    String t = judulHeader(root);
+                    if (t != null) nama.add(t);
+                }
+                return nama.toArray(new String[0]);
+            }
+        } catch (Throwable t) {
+            DebugLog.error("chatTerbuka", t);
+        }
+        return null;
+    }
+
+    /**
+     * Telegram / Messenger (tanpa ID elemen): teks paling atas di header, hanya kalau ada tombol
+     * Kembali (= sedang di dalam percakapan, bukan daftar chat).
+     */
+    private String judulHeader(AccessibilityNodeInfo root) {
+        ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+        q.add(root);
+        int batas = 400;
+        boolean adaKembali = false;
+        String terbaik = null;
+        int atasTerbaik = Integer.MAX_VALUE;
+        Rect b = new Rect();
+        while (!q.isEmpty() && batas-- > 0) {
+            AccessibilityNodeInfo n = q.poll();
+            n.getBoundsInScreen(b);
+            if (b.top < 360 && b.bottom > 0) {
+                CharSequence cd = n.getContentDescription();
+                if (cd != null) {
+                    String d = cd.toString().toLowerCase(java.util.Locale.ROOT);
+                    if (d.equals("kembali") || d.equals("back") || d.equals("navigate up")
+                            || d.equals("kembali ke atas")) adaKembali = true;
+                }
+                CharSequence tx = n.getText();
+                if (tx != null && "android.widget.TextView".contentEquals(n.getClassName() == null ? "" : n.getClassName())
+                        && tx.toString().trim().length() > 0 && b.left > 150 && b.top < atasTerbaik) {
+                    atasTerbaik = b.top;
+                    terbaik = tx.toString().trim();
+                }
+            }
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo c = n.getChild(i);
+                if (c != null) q.add(c);
+            }
+        }
+        return adaKembali ? terbaik : null;
+    }
+
+    /** Debug Bagian 4: tulis elemen di bagian ATAS jendela app aktif (judul chat), bukan isi pesan. */
+    void dumpAtasAplikasi() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION || !w.isActive()) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                if (root == null) continue;
+                DebugLog.add("DUMP app aktif: " + root.getPackageName());
+                ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+                q.add(root);
+                int batas = 600;
+                Rect b = new Rect();
+                while (!q.isEmpty() && batas-- > 0) {
+                    AccessibilityNodeInfo n = q.poll();
+                    n.getBoundsInScreen(b);
+                    if (b.top < 420) {
+                        String id = n.getViewIdResourceName();
+                        CharSequence tx = n.getText(), cd = n.getContentDescription();
+                        if (id != null || tx != null || cd != null)
+                            DebugLog.add("  " + n.getClassName() + " id=" + id + " txt=" + tx + " desc=" + cd
+                                    + " " + b.toShortString());
+                    }
+                    for (int i = 0; i < n.getChildCount(); i++) {
+                        AccessibilityNodeInfo c = n.getChild(i);
+                        if (c != null) q.add(c);
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            DebugLog.error("dumpAtasAplikasi", t);
+        }
+    }
+
     private void cekSemua() {
         cekPanel();
         bacaPulauNanti();
