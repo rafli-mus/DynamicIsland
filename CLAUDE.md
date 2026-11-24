@@ -318,7 +318,7 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   (1) insets jendela detektor (TYPE_ACCESSIBILITY_OVERLAY) MACET "status bar hilang" -> tidak bisa jadi
   konfirmasi; (2) saat PINDAH APLIKASI aksesibilitas kehilangan status bar 380-500 ms padahal status bar
   tetap terlihat -> dianggap layar penuh -> status bar "ditarik di game" -> pil turun lalu `pudarIntip`
-  menaikkannya keluar layar. Perbaikan: `cekLayarPenuhA11y` menunggu >= 650 ms kalau aplikasi aktif
+  menaikkannya keluar layar. Perbaikan: `cekLayarPenuhA11y` menunggu >= 650 ms (HANYA HP tegak) kalau aplikasi aktif
   berganti/null di sekitar itu (`waktuGantiAplikasi` dari `setInfoLayar`), 200 ms kalau aplikasi sama
   (layar penuh asli); layar penuh < 1,5 dtk di HP tegak = bukan game (`LAYAR_PENUH_PALSU_MS`);
   `pudarIntip` hanya saat HP MIRING (tegak: tunggu laporan a11y). Terbukti: 5x buka app 0 kedipan
