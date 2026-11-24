@@ -490,10 +490,7 @@ public class IslandService extends NotificationListenerService {
             if (torchCb != null) ((CameraManager) getSystemService(CAMERA_SERVICE))
                     .unregisterTorchCallback(torchCb);
         } catch (Exception ignored) { }
-        if (detector != null) {
-            try { wmApp.removeView(detector); } catch (Exception ignored) { }
-            detector = null;
-        }
+        lepasDetektor();
         lepasJendela();
         instance = null;
     }
@@ -562,6 +559,10 @@ public class IslandService extends NotificationListenerService {
             if (winAnim != null) winAnim.cancel();
             lepasJendela();
             pasangJendela();
+            // Detektor ikut pindah jenis jendela (aksesibilitas = tanpa notifikasi sistem
+            // "ditampilkan di atas aplikasi lain").
+            lepasDetektor();
+            pasangDetektorLayarPenuh();
         });
     }
 
@@ -822,10 +823,23 @@ public class IslandService extends NotificationListenerService {
         try { dm.registerDisplayListener(pantauPutar, h); } catch (Exception ignored) { }
     }
 
+    private WindowManager wmDetektor;
+
+    private void lepasDetektor() {
+        if (detector != null && wmDetektor != null) {
+            try { wmDetektor.removeView(detector); } catch (Exception ignored) { }
+        }
+        detector = null;
+    }
+
     private void pasangDetektorLayarPenuh() {
-        detector = new View(this);
+        IslandA11y a = IslandA11y.instance;
+        Context ctx = a != null ? a : this;
+        wmDetektor = (WindowManager) ctx.getSystemService(WINDOW_SERVICE);
+        detector = new View(ctx);
         WindowManager.LayoutParams dl = new WindowManager.LayoutParams(1, 1,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                a != null ? WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                        : WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                         | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
@@ -854,7 +868,8 @@ public class IslandService extends NotificationListenerService {
             return ins;
         });
         try {
-            wmApp.addView(detector, dl);
+            wmDetektor.addView(detector, dl);
+            log("Detektor layar penuh dipasang, mode: " + (a != null ? "AKSESIBILITAS" : "biasa"));
         } catch (Exception e) {
             log("Detektor layar penuh gagal: " + e);
             detector = null;

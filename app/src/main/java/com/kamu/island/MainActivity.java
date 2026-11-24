@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
             if (PulauPoco.perluMintaIzinNotif() && checkSelfPermission(
                     android.Manifest.permission.POST_NOTIFICATIONS)
                     != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                bukaSetelan = true;
                 requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 1);
             } else {
                 startActivity(PulauPoco.intentSetelan(this));
@@ -163,6 +164,28 @@ public class MainActivity extends Activity {
         log.setText(DebugLog.all());
     }
 
-    @Override protected void onResume() { super.onResume(); h.post(tick); }
+    @Override protected void onResume() { super.onResume(); bukaSetelan = false; h.post(tick); }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
+
+    /** true = kita sendiri yang membuka layar lain (setelan izin, bagikan log): jangan tutup kartu. */
+    private boolean bukaSetelan = false;
+
+    @Override public void startActivity(Intent intent) { bukaSetelan = true; super.startActivity(intent); }
+
+    @Override public void startActivity(Intent intent, Bundle options) {
+        bukaSetelan = true;
+        super.startActivity(intent, options);
+    }
+
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] r) { bukaSetelan = false; }
+
+    @Override protected void onStop() {
+        super.onStop();
+        // v28: app tidak tinggal di recent apps, supaya tidak bisa "dihapus" (yang mematikan proses
+        // dan membuat aksesibilitas "Tidak berfungsi"). Pil tetap jalan di layanan.
+        if (!bukaSetelan && !isChangingConfigurations()) {
+            DebugLog.add("Layar app ditinggalkan: kartu recent ditutup");
+            finishAndRemoveTask();
+        }
+    }
 }

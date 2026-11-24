@@ -243,3 +243,12 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   (`IslandA11y.pulauKitaMs` / `pulauBerubahMs`) -> pil sendiri. Chat asli dihapus -> pulau ditutup.
   Pop-up (heads-up) WA TIDAK bisa diblok dari app; pengguna mematikan "Notifikasi mengambang" per app
   (tombol di layar app). Layar penuh/game masih memakai pil sendiri (Bagian 3).
+- **Notif "Dynamic Island ditampilkan di atas aplikasi lain"** = notifikasi SISTEM untuk jendela
+  `TYPE_APPLICATION_OVERLAY`. Penyebab terakhir: detektor layar penuh 1x1. v27.3: detektor juga
+  `TYPE_ACCESSIBILITY_OVERLAY` saat aksesibilitas aktif (dipasang ulang di `pasangUlangJendela`) ->
+  notifikasi hilang. Tanpa aksesibilitas notifikasi itu tetap ada (tidak bisa dihindari).
+- **Recent apps**: `excludeFromRecents` + `finishAndRemoveTask()` di `onStop` (kecuali sedang membuka
+  setelan dari tombol app). Terbukti: geser kartu / tombol X tidak mematikan proses (layanan terikat).
+- **Proses mati (kill -9)** -> aksesibilitas masuk "Crashed services" (= "Tidak berfungsi" di Setelan)
+  dan TIDAK pulih sendiri; layanan notifikasi juga tidak langsung bangkit. Pulih dengan menulis ulang
+  `settings secure enabled_accessibility_services` (butuh WRITE_SECURE_SETTINGS) -> Bagian 2.
