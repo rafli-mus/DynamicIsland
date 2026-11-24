@@ -14,7 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    private TextView status, log;
+    private TextView status, log, statusJaga;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle s) {
         super.onCreate(s);
+        Penjaga.mulai(this, "layar app");
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
         l.setPadding(40, 60, 40, 40);
@@ -45,6 +46,25 @@ public class MainActivity extends Activity {
                 Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
         l.addView(tombol("3. Aksesibilitas (disarankan)", () -> startActivity(new Intent(
                 Settings.ACTION_ACCESSIBILITY_SETTINGS))));
+
+        // v28 Bagian 2: supaya tidak mati
+        TextView judulJaga = new TextView(this);
+        judulJaga.setText("Supaya tidak mati:");
+        judulJaga.setTypeface(Typeface.DEFAULT_BOLD);
+        judulJaga.setPadding(0, 24, 0, 4);
+        l.addView(judulJaga);
+        statusJaga = new TextView(this);
+        statusJaga.setPadding(0, 0, 0, 8);
+        l.addView(statusJaga);
+        l.addView(tombol("Perbaiki aksesibilitas", () -> {
+            if (Penjaga.a11yDiizinkan(this) && !Penjaga.a11yBerjalan()
+                    && Penjaga.pulihkanA11y(this, "tombol Perbaiki")) return;
+            startActivity(Penjaga.intentA11y(this));
+        }));
+        l.addView(tombol("Autostart: nyalakan untuk Dynamic Island",
+                () -> startActivity(Penjaga.intentAutostart(this))));
+        l.addView(tombol("Baterai: pilih \"Tidak ada batasan\"",
+                () -> startActivity(Penjaga.intentBaterai(this))));
 
         // v27.1 (A1): uji kirim ke pulau ASLI Poco
         TextView judulPoco = new TextView(this);
@@ -176,10 +196,12 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.8 (animasi menyambung)\n"
+        String st = "Versi 27.9 (anti mati)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
-                + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n"
+                + Penjaga.statusTeks(this)
+                + "Island jalan lewat  : " + (IslandA11y.instance != null ? "Aksesibilitas (tanpa notifikasi)"
+                        : s != null ? "jendela biasa (ada notifikasi sistem)" : "-") + "\n"
                 + PulauPoco.statusTeks(this);
         if (s != null) st += s.statusTeks();
         return st;
@@ -187,10 +209,30 @@ public class MainActivity extends Activity {
 
     private void perbarui() {
         status.setText(statusTeks());
+        Boolean as = Penjaga.autostart(this);
+        boolean a11yOk = Penjaga.a11yBerjalan();
+        statusJaga.setText((a11yOk ? "\u2705 " : "\u274C ") + "Aksesibilitas: " + Penjaga.statusA11y(this) + "\n"
+                + (Boolean.TRUE.equals(as) ? "\u2705 " : "\u274C ") + "Autostart: "
+                + (as == null ? "tidak terbaca" : as ? "sudah" : "BELUM") + "\n"
+                + (Penjaga.bebasBaterai(this) ? "\u2705 " : "\u274C ") + "Baterai tanpa batasan: "
+                + (Penjaga.bebasBaterai(this) ? "sudah" : "BELUM") + "\n"
+                + (Penjaga.bisaPulihkanSendiri(this) ? "\u2705 " : "\u26A0 ")
+                + "Pulih otomatis aksesibilitas: " + (Penjaga.bisaPulihkanSendiri(this) ? "siap" : "belum (perlu izin ADB)"));
         log.setText(DebugLog.all());
     }
 
-    @Override protected void onResume() { super.onResume(); bukaSetelan = false; h.post(tick); }
+    @Override protected void onResume() {
+        super.onResume();
+        bukaSetelan = false;
+        h.post(tick);
+        // v28: membuka app = memperbaiki island yang mati (aksesibilitas Crashed / layanan notifikasi lepas).
+        try {
+            Penjaga.pulihkanA11y(this, "layar app dibuka");
+            Penjaga.sambungUlangNotif(this, "layar app dibuka");
+        } catch (Throwable t) {
+            DebugLog.error("onResume pemulihan", t);
+        }
+    }
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(tick); }
 
     /** true = kita sendiri yang membuka layar lain (setelan izin, bagikan log): jangan tutup kartu. */

@@ -275,3 +275,15 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   Balik: jeda pulau kita hilang -> pil tumbuh 120 ms (`JEDA_HILANG_KITA_MS`), pulau lain tetap 400 ms.
 - **ID notifikasi bergantian (7702/7703)**: memperbarui ID yang sama saat pulau chat lama sedang menutup
   DIABAIKAN HyperOS (terbukti, cadangan pil sendiri sempat terpakai).
+- **Bagian 2 (v27.9)**: setelah proses dimatikan (kill -9), HyperOS TIDAK menghidupkan app lagi
+  (`appops MIUIOP(10008) AUTO_START: ignore`, ditolak). Aksesibilitas jadi "Crashed services" dan
+  layanan notifikasi tidak tersambung; `requestRebind()` DIABAIKAN. `Penjaga.java`:
+  aksesibilitas dinyalakan ulang via `Settings.Secure` (izin WRITE_SECURE_SETTINGS, sekali lewat
+  `adb shell pm grant com.kamu.island android.permission.WRITE_SECURE_SETTINGS`; hilang kalau uninstall),
+  layanan notifikasi dipaksa sambung ulang dengan mematikan+menyalakan komponen `IslandService`.
+  Terbukti pulih <1 detik saat layar app dibuka; juga dicek saat layanan notifikasi tersambung & tiap 30 dtk.
+  Autostart (op 10008) dibaca lewat refleksi `checkOpNoThrow`. Baterai = `isIgnoringBatteryOptimizations`.
+  Log disimpan ke `files/log.txt` (bertahan saat proses mati), crash ditulis langsung dgn stack trace.
+  WhatsApp memasang notifikasi yang sama 2x dalam ~20 ms: chat sama < 1,5 dtk tidak dikirim ulang.
+  Foreground service cadangan TIDAK dibuat: layanan notifikasi sudah diikat sistem (tidak butuh FGS),
+  dan notifikasi overlay sistem tetap muncul tanpa aksesibilitas apa pun caranya.

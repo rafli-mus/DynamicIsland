@@ -166,12 +166,16 @@ public class IslandService extends NotificationListenerService {
     };
     private final Runnable poll = new Runnable() {
         @Override public void run() {
-            IslandA11y a = IslandA11y.instance;
-            if (a != null) a.bacaPulau();   // juga menangkap pergeseran anti burn-in
-            refresh();
-            perbaruiLebarDiam();
-            perbaruiPilKamera();
-            h.postDelayed(this, CEK_ULANG_MS);
+            h.postDelayed(this, CEK_ULANG_MS);   // dijadwalkan DULU: error di bawah tidak menghentikan pemeriksaan
+            try {
+                IslandA11y a = IslandA11y.instance;
+                if (a != null) a.bacaPulau();   // juga menangkap pergeseran anti burn-in
+                refresh();
+                perbaruiLebarDiam();
+                perbaruiPilKamera();
+            } catch (Throwable t) {
+                DebugLog.error("poll", t);
+            }
         }
     };
 
@@ -447,9 +451,30 @@ public class IslandService extends NotificationListenerService {
     // =================================================================
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        Penjaga.mulai(this, "layanan notifikasi");
+        log("Layanan notifikasi dibuat (proses " + android.os.Process.myPid() + ")");
+    }
+
+    /** v28: tiap 30 detik cek aksesibilitas "diizinkan tapi tidak berjalan". */
+    private final Runnable jagaA11y = new Runnable() {
+        @Override public void run() {
+            try { Penjaga.pulihkanA11y(IslandService.this, "pemeriksaan berkala"); }
+            catch (Throwable t) { DebugLog.error("jagaA11y", t); }
+            h.postDelayed(this, 30000);
+        }
+    };
+
+    @Override
     public void onListenerConnected() {
         instance = this;
         log("Layanan notifikasi tersambung");
+        log("Status: " + Penjaga.statusTeks(this).replace('\n', ';'));
+        // Proses baru dihidupkan (mis. setelah dimatikan HyperOS): aksesibilitas biasanya
+        // "Crashed" dan tidak pulih sendiri. Beri waktu tersambung sendiri dulu.
+        h.postDelayed(() -> Penjaga.pulihkanA11y(this, "layanan notifikasi baru tersambung"), 2500);
+        h.postDelayed(jagaA11y, 30000);
         // Diingat walau HP restart: supaya pil bisa menyusut duluan sebelum pulau Poco muncul.
         if (getSharedPreferences("pengaturan", MODE_PRIVATE).getBoolean("pulau_terbaca", false))
             pulauPernahTerbaca = true;
@@ -472,7 +497,12 @@ public class IslandService extends NotificationListenerService {
 
     @Override
     public void onListenerDisconnected() {
-        log("Layanan notifikasi terputus");
+        log("Layanan notifikasi terputus: minta disambungkan ulang");
+        try {
+            requestRebind(new android.content.ComponentName(this, IslandService.class));
+        } catch (Throwable t) {
+            DebugLog.error("requestRebind", t);
+        }
         h.removeCallbacksAndMessages(null);
         if (anim != null) anim.cancel();
         if (winAnim != null) winAnim.cancel();
@@ -2226,6 +2256,10 @@ public class IslandService extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        try { notifMasuk(sbn); } catch (Throwable t) { DebugLog.error("onNotificationPosted", t); }
+    }
+
+    private void notifMasuk(StatusBarNotification sbn) {
         if (pill == null || sbn.getPackageName().equals(getPackageName())) return;
         // Notifikasi BARU yang memunculkan pulau Poco (musik, timer, telepon, ojol, ...):
         // pil menyusut ke kamera duluan, pulau Poco tumbuh dari sana.
@@ -2313,6 +2347,8 @@ public class IslandService extends NotificationListenerService {
     private StatusBarNotification cekSbn;
     private long cekT0;
     private String kunciChatAsli;
+    private String chatAsliTerakhir;
+    private long chatAsliTerakhirMs;
 
     /** true = chat sudah dikirim ke pulau asli Poco (pil kita tidak melebar). */
     private boolean kirimKePulauAsli(StatusBarNotification sbn, String judul) {
@@ -2328,6 +2364,15 @@ public class IslandService extends NotificationListenerService {
             }
             // Pulau asli baru mulai tumbuh ~0,4 detik setelah notifikasi dipasang. Pil menyusut
             // (~0,11 detik) menjelang saat itu supaya tidak ada jeda kosong di antaranya.
+            // WhatsApp dkk. kadang memasang notifikasi yang sama 2x dalam ~20 ms: jangan kirim ulang.
+            String kunci = sbn.getPackageName() + "|" + judul;
+            long now = android.os.SystemClock.uptimeMillis();
+            if (kunci.equals(chatAsliTerakhir) && now - chatAsliTerakhirMs < 1500) {
+                log("Chat " + sbn.getPackageName() + " sama dengan barusan: tidak dikirim ulang");
+                return true;
+            }
+            chatAsliTerakhir = kunci;
+            chatAsliTerakhirMs = now;
             antisipasiTitik(1500);
             if (!PulauPoco.kirimChat(this, sbn.getPackageName(), judul, sbn.getNotification().contentIntent))
                 return false;
@@ -2478,6 +2523,10 @@ public class IslandService extends NotificationListenerService {
 
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
+        try { notifHilang(sbn); } catch (Throwable t) { DebugLog.error("onNotificationRemoved", t); }
+    }
+
+    private void notifHilang(StatusBarNotification sbn) {
         kunciPulau.remove(sbn.getKey());
         // Chat aslinya sudah dibaca/dihapus: pulau asli kita ikut ditutup.
         if (sbn.getKey().equals(kunciChatAsli)) {

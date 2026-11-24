@@ -36,6 +36,20 @@ public class IslandA11y extends AccessibilityService {
     private final Rect tmp = new Rect();
 
     @Override
+    public void onCreate() {
+        super.onCreate();
+        Penjaga.mulai(this, "aksesibilitas");
+        DebugLog.add("Aksesibilitas dibuat (proses " + android.os.Process.myPid() + ")");
+    }
+
+    @Override
+    public void onDestroy() {
+        DebugLog.add("Aksesibilitas dihancurkan");
+        if (instance == this) instance = null;
+        super.onDestroy();
+    }
+
+    @Override
     protected void onServiceConnected() {
         instance = this;
         DebugLog.add("Aksesibilitas tersambung");
@@ -46,6 +60,11 @@ public class IslandA11y extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent e) {
+        // v28: satu error tidak boleh mematikan seluruh layanan.
+        try { prosesEvent(e); } catch (Throwable t) { DebugLog.error("aksesibilitas onAccessibilityEvent", t); }
+    }
+
+    private void prosesEvent(AccessibilityEvent e) {
         int t = e.getEventType();
         if (DEBUG) {
             CharSequence p = e.getPackageName();

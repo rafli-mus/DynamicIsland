@@ -305,7 +305,7 @@ public final class PulauPoco {
         b.addExtras(ex);
         Notification n = b.build();
         n.extras.putString("miui.focus.param", json);
-        log("JSON pulau (" + json.length() + " huruf): " + json);
+        if (bisnis.startsWith("tes")) log("JSON pulau (" + json.length() + " huruf): " + json);
         return n;
     }
 
