@@ -252,9 +252,13 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
 - **Proses mati (kill -9)** -> aksesibilitas masuk "Crashed services" (= "Tidak berfungsi" di Setelan)
   dan TIDAK pulih sendiri; layanan notifikasi juga tidak langsung bangkit. Pulih dengan menulis ulang
   `settings secure enabled_accessibility_services` (butuh WRITE_SECURE_SETTINGS) -> Bagian 2.
-- **Bagian 3 (v27.4, BELUM dites pengguna)**: pulau asli Poco TIDAK tampil di game layar penuh (dites
+- **Bagian 3 (v27.4)**: pulau asli Poco TIDAK tampil di game layar penuh (dites
   CoC). `PilKamera.java` = pil kecil saat layar penuh; saat miring di TENGAH ATAS (permintaan pengguna:
   ikut pulau Poco miring = horizontal, y 27 px, tengah x), bukan di samping kamera. Pengaturan
   `mode_game` normal/kecil/sembunyi. Chat saat game (normal) = pil utama tengah atas 3 detik
   (`chatDiGame`). Selama sesi game chat tidak dikirim ke pulau asli. Cek pulau asli tampil memakai
   `IslandA11y.pulauBaruMs` (pulau BARU), bukan sekadar berubah.
+- **v27.5: pengguna minta mode game = PERSIS Poco**: pulau Poco di game TIDAK tampil terus, hanya terlihat
+  bersama status bar yang digeser turun (tengah atas). Bawaan sekarang `mode_game2` = "poco" (pil tak
+  terlihat saat layar penuh, chat disimpan lalu tampil saat status bar ditarik; perilaku lama v14+).
+  Pil kamera selalu tampil ("kecil") & chat 3 detik ("normal") hanya pilihan tambahan. Terbukti di CoC.

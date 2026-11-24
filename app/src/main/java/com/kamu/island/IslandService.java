@@ -2217,9 +2217,9 @@ public class IslandService extends NotificationListenerService {
             chatDiGame(sbn);
             return;
         }
-        if (fullscreen && !chatLayarPenuh && "normal".equals(modeGame()))
-            log("Chat saat game tidak bisa tampil langsung (" + (yielded ? "pulau Poco aktif" : "chat lain tampil")
-                    + "): disimpan");
+        if (fullscreen && !chatLayarPenuh)
+            log("Chat saat game disimpan (mode " + modeGame() + (yielded ? ", pulau Poco aktif" : "")
+                    + "): tampil saat status bar ditarik");
         if (fullscreen && !chatLayarPenuh) {
             // Main game: simpan dulu, tampil begitu status bar ditarik.
             chatTertunda = sbn;
@@ -2234,9 +2234,13 @@ public class IslandService extends NotificationListenerService {
 
     private PilKamera pilKamera;
 
-    /** "normal" (pil kecil + chat 3 detik), "kecil" (pil kecil saja), "sembunyi" (cara lama). */
+    /**
+     * "poco" (bawaan, seperti pulau Poco asli: tak terlihat saat game, muncul bersama status bar
+     * yang digeser turun; chat disimpan & tampil saat itu), "kecil" (pil kecil selalu tampil),
+     * "normal" (pil kecil + chat langsung tampil 3 detik).
+     */
     String modeGame() {
-        return getSharedPreferences("pengaturan", MODE_PRIVATE).getString("mode_game", "normal");
+        return getSharedPreferences("pengaturan", MODE_PRIVATE).getString("mode_game2", "poco");
     }
 
     /** Pil di lubang kamera saat layar penuh (posisi dari DisplayCutout, ikut rotasi). */
@@ -2245,7 +2249,7 @@ public class IslandService extends NotificationListenerService {
             if (pilKamera == null) return;
             String alasan = null;
             if (!fullscreen) alasan = "tidak layar penuh";
-            else if ("sembunyi".equals(modeGame())) alasan = "pengaturan: sembunyikan saat game";
+            else if ("poco".equals(modeGame())) alasan = "mode seperti Poco: tampil saat status bar ditarik";
             else if (shadeOpen) alasan = "panel notifikasi terbuka";
             else if (chatLayarPenuh || expanded || peeking || peekWin != null) alasan = "chat sedang tampil";
             else if (!pulauA11y.isEmpty()) alasan = "pulau Poco terlihat";

@@ -103,10 +103,10 @@ public class MainActivity extends Activity {
         l.addView(judulGame);
         final android.content.SharedPreferences prefGame = getSharedPreferences("pengaturan", MODE_PRIVATE);
         android.widget.RadioGroup rgGame = new android.widget.RadioGroup(this);
-        String[][] pilihanGame = {{"normal", "Tampil normal (pil kecil + chat 3 detik)"},
-                {"kecil", "Hanya pil kecil (chat muncul saat status bar ditarik)"},
-                {"sembunyi", "Sembunyikan"}};
-        String modeSekarang = prefGame.getString("mode_game", "normal");
+        String[][] pilihanGame = {{"poco", "Seperti Poco (muncul saat status bar digeser turun)"},
+                {"kecil", "Pil kecil selalu tampil"},
+                {"normal", "Pil kecil + chat langsung tampil 3 detik"}};
+        String modeSekarang = prefGame.getString("mode_game2", "poco");
         for (int i = 0; i < pilihanGame.length; i++) {
             android.widget.RadioButton rb = new android.widget.RadioButton(this);
             rb.setText(pilihanGame[i][1]);
@@ -116,7 +116,7 @@ public class MainActivity extends Activity {
         }
         rgGame.setOnCheckedChangeListener((g, id) -> {
             String m = pilihanGame[id - 100][0];
-            prefGame.edit().putString("mode_game", m).apply();
+            prefGame.edit().putString("mode_game2", m).apply();
             DebugLog.add("Pengaturan: saat main game = " + m);
         });
         l.addView(rgGame);
@@ -176,7 +176,7 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.4 (mode game)\n"
+        String st = "Versi 27.5 (game seperti Poco)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
                 + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n"
