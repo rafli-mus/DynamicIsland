@@ -86,10 +86,71 @@ public final class PulauPoco {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
     }
 
+    // ---------------------------------------------------------------- chat (A2)
+
+    static final int ID_CHAT = 7702;
+    static final int DURASI_DETIK = 7;
+
+    /** Pengaturan pengguna: chat lewat pulau asli Poco (bawaan: ya). */
+    static boolean dipakai(Context c) {
+        return c.getSharedPreferences("pengaturan", Context.MODE_PRIVATE).getBoolean("pulau_asli", true);
+    }
+
+    /** null = siap mengirim ke pulau asli; selain itu alasan memakai pil sendiri. */
+    static String alasanTidakSiap(Context c) {
+        if (!dipakai(c)) return "dimatikan di pengaturan";
+        if (!didukung()) return "ROM tidak mendukung pulau";
+        if (protokol(c) <= 0) return "protokol pulau 0";
+        if (!bolehNotif(c)) return "notifikasi app dimatikan";
+        Boolean iz = izin(c);
+        if (iz == null) return "izin unggulan tidak bisa dicek";
+        if (!iz) return "izin notifikasi unggulan BELUM";
+        return null;
+    }
+
+    /** Kirim chat ke pulau asli: ikon app pengirim + nama pengirim, ketuk = buka chatnya. */
+    static boolean kirimChat(Context c, String pkg, String nama, PendingIntent ketuk) {
+        try {
+            buatKanal(c);
+            Bitmap ikon = ikonApp(c, pkg);
+            String teks = samakanLebar(c, nama);
+            Notification n = buat(c, "chat", teks, "", ikon, ketuk, DURASI_DETIK, DURASI_DETIK, 2);
+            c.getSystemService(NotificationManager.class).notify(ID_CHAT, n);
+            log("Chat " + pkg + " dikirim ke pulau asli Poco");
+            return true;
+        } catch (Throwable t) {
+            log("GAGAL kirim chat ke pulau asli: " + android.util.Log.getStackTraceString(t));
+            return false;
+        }
+    }
+
+    static void hapusChat(Context c) {
+        try { c.getSystemService(NotificationManager.class).cancel(ID_CHAT); }
+        catch (Throwable ignored) { }
+    }
+
+    private static Bitmap ikonApp(Context c, String pkg) {
+        try {
+            android.graphics.drawable.Drawable d = c.getPackageManager().getApplicationIcon(pkg);
+            int s = 144;
+            Bitmap bm = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas cv = new Canvas(bm);
+            d.setBounds(0, 0, s, s);
+            d.draw(cv);
+            return bm;
+        } catch (Throwable t) {
+            log("Ikon " + pkg + " tidak terbaca, pakai ikon uji");
+            return ikonTes();
+        }
+    }
+
     // ---------------------------------------------------------------- tes
 
     /** Memasang satu pulau uji: ikon di kiri, "Tes / Halo dari Dynamic Island" di kanan. */
-    static void tes(Context c) {
+    static void tes(Context c) { tes(c, 7, "Tes"); }
+
+    /** varian (debug): susunan isi pulau yang dicoba untuk mencari ukuran yang sama dengan pulau Poco. */
+    static void tes(Context c, int varian, String judulTes) {
         try {
             log("Tes dimulai. " + statusTeks(c).replace('\n', ';'));
             if (!bolehNotif(c)) log("PERINGATAN: notifikasi app dimatikan, pulau tidak akan muncul");
@@ -99,13 +160,40 @@ public final class PulauPoco {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent pi = PendingIntent.getActivity(c, ID_TES, buka,
                     PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-            Notification n = buat(c, "tes_island", "Tes", "Halo dari Dynamic Island", ikon, pi, 10, 5);
+            if (varian >= 7) { judulTes = samakanLebar(c, judulTes); varian = 2; }
+            Notification n = buat(c, "tes_island", judulTes, varian == 1 ? "Halo dari Dynamic Island" : "",
+                    ikon, pi, 10, 5, varian);
             c.getSystemService(NotificationManager.class).notify(ID_TES, n);
             log("Notifikasi pulau uji dipasang (id " + ID_TES + "). Kalau pulau Poco tidak muncul, "
                     + "berarti HyperOS menolak / izin unggulan belum aktif.");
         } catch (Throwable t) {
             log("GAGAL tes: " + android.util.Log.getStackTraceString(t));
         }
+    }
+
+    /**
+     * Pulau Poco melebar mengikuti panjang teks. Supaya pulau chat selebar pulau hotspot
+     * ("3 perangkat" = 622 px), teks diberi spasi tipis di depan (rata kanan) atau dipotong "…".
+     */
+    static String samakanLebar(Context c, String nama) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        p.setTextSize(15 * c.getResources().getDisplayMetrics().scaledDensity);
+        float target = p.measureText("3 perangkat");
+        String t = nama == null ? "" : nama.trim();
+        if (p.measureText(t) > target) {
+            while (t.length() > 1 && p.measureText(t + "…") > target) t = t.substring(0, t.length() - 1);
+            t = t.trim() + "…";
+        }
+        StringBuilder sb = new StringBuilder(t);
+        while (p.measureText(" " + sb) <= target) sb.insert(0, ' ');
+        while (p.measureText(" " + sb) <= target) sb.insert(0, ' ');
+        // Pilih yang paling dekat target (boleh sedikit lebih), supaya tidak selalu kurang.
+        if (Math.abs(p.measureText(" " + sb) - target) < Math.abs(p.measureText(sb.toString()) - target))
+            sb.insert(0, ' ');
+        log("Lebar teks: '" + nama + "' " + Math.round(p.measureText(nama == null ? "" : nama))
+                + " -> " + Math.round(p.measureText(sb.toString())) + " (target " + Math.round(target) + ")");
+        return sb.toString();
     }
 
     static void hapusTes(Context c) {
@@ -132,7 +220,7 @@ public final class PulauPoco {
      * @param lebarDetik   berapa lama pulau tampil melebar sebelum mengecil
      */
     static Notification buat(Context c, String bisnis, String judul, String isi, Bitmap ikon,
-                             PendingIntent ketuk, int timeoutDetik, int lebarDetik) throws Exception {
+                             PendingIntent ketuk, int timeoutDetik, int lebarDetik, int v) throws Exception {
         String kunciIkon = "ikon";
         String kunciKosong = "kosong";
 
@@ -144,17 +232,31 @@ public final class PulauPoco {
         JSONObject kanan = new JSONObject().put("type", 2)
                 .put("picInfo", new JSONObject().put("type", 1).put("pic", PIC + kunciKosong))
                 .put("textInfo", teksKanan);
+        JSONObject area = new JSONObject().put("imageTextInfoLeft", kiri).put("imageTextInfoRight", kanan);
+        if (v == 2) {            // kanan: teks saja tanpa gambar
+            kanan.remove("picInfo");
+        } else if (v == 3) {     // kiri gambar + teks tengah
+            area = new JSONObject().put("imageTextInfoLeft", kiri)
+                    .put("textInfo", new JSONObject().put("title", judul).put("showHighlightColor", false));
+        } else if (v == 4) {     // kiri gambar saja (tanpa textInfo), kanan teks tanpa gambar
+            kiri.remove("textInfo");
+            kanan.remove("picInfo");
+        } else if (v == 6) {     // seperti 2 + maxSize
+            kanan.remove("picInfo");
+        } else if (v == 5) {     // kiri gambar+judul, tanpa kanan
+            kiri.put("textInfo", new JSONObject().put("title", judul));
+            area = new JSONObject().put("imageTextInfoLeft", kiri);
+        }
         JSONObject island = new JSONObject()
                 .put("islandProperty", 1)
                 .put("islandPriority", 2)
                 .put("islandTimeout", timeoutDetik)
                 .put("islandOrder", false)
                 .put("dismissIsland", true)
-                .put("maxSize", false)
+                .put("maxSize", v == 6)
                 .put("needCloseAnimation", true)
                 .put("expandedTime", lebarDetik)
-                .put("bigIslandArea", new JSONObject().put("imageTextInfoLeft", kiri)
-                        .put("imageTextInfoRight", kanan))
+                .put("bigIslandArea", area)
                 .put("smallIslandArea", new JSONObject().put("picInfo",
                         new JSONObject().put("type", 1).put("pic", PIC + kunciIkon)));
         int prot = protokol(c);
@@ -182,7 +284,7 @@ public final class PulauPoco {
                 .setContentText(isi)
                 .setAutoCancel(true)
                 .setContentIntent(ketuk)
-                .setTimeoutAfter(timeoutDetik * 1000L + 2000L);
+                .setTimeoutAfter(timeoutDetik * 1000L + 500L);
         Bundle ex = new Bundle();
         ex.putBundle("miui.focus.pics", pics);
         ex.putBundle("miui.focus.actions", new Bundle());

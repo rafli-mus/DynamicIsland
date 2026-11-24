@@ -64,6 +64,34 @@ public class MainActivity extends Activity {
         l.addView(tombol("B. Setelan notifikasi app (nyalakan 'unggulan')",
                 () -> startActivity(PulauPoco.intentSetelan(this))));
         l.addView(tombol("C. Tes pulau Poco", () -> PulauPoco.tes(this)));
+        final android.content.SharedPreferences prefAsli = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        android.widget.CheckBox cbAsli = new android.widget.CheckBox(this);
+        cbAsli.setText("Chat tampil di pulau ASLI Poco (kalau gagal, pakai pil sendiri)");
+        cbAsli.setChecked(prefAsli.getBoolean("pulau_asli", true));
+        cbAsli.setOnCheckedChangeListener((b, on) -> {
+            prefAsli.edit().putBoolean("pulau_asli", on).apply();
+            DebugLog.add("Pengaturan: pulau asli " + (on ? "DIPAKAI" : "dimatikan"));
+        });
+        l.addView(cbAsli);
+        TextView infoPopup = new TextView(this);
+        infoPopup.setText("Supaya hanya pulau yang muncul (tanpa pop-up dari atas): buka setelan app chat, "
+                + "lalu matikan \"Notifikasi mengambang\".");
+        infoPopup.setPadding(0, 8, 0, 4);
+        l.addView(infoPopup);
+        String[][] appChat = {{"com.whatsapp", "WhatsApp"}, {"com.whatsapp.w4b", "WA Business"},
+                {"com.instagram.android", "Instagram"}, {"org.telegram.messenger", "Telegram"},
+                {"com.facebook.orca", "Messenger"}};
+        for (String[] a : appChat) {
+            try { getPackageManager().getPackageInfo(a[0], 0); } catch (Exception e) { continue; }
+            l.addView(tombol("Pop-up " + a[1] + ": buka setelan notifikasinya", () -> {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, a[0]));
+                } catch (Exception e) {
+                    DebugLog.add("Gagal buka setelan notif " + a[0] + ": " + e);
+                }
+            }));
+        }
         l.addView(tombol("Hapus pulau uji", () -> PulauPoco.hapusTes(this)));
 
         // Pengaturan: cara chat tampil saat pulau Poco aktif

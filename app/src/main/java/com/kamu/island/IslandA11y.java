@@ -370,9 +370,24 @@ public class IslandA11y extends AccessibilityService {
             if (i == utama) { hasil = semua.get(i); desc = descs.get(i); }
             else gelembung.add(semua.get(i));
         }
+        String tanda = semua.size() + "|" + descs;
+        if (!tanda.equals(tandaPulau)) {
+            tandaPulau = tanda;
+            pulauBerubahMs = android.os.SystemClock.uptimeMillis();
+        }
+        String label = getString(R.string.app_name);
+        for (String d : descs) {
+            if (d != null && d.startsWith(label)) { pulauKitaMs = android.os.SystemClock.uptimeMillis(); break; }
+        }
         IslandService s = IslandService.instance;
         if (s != null) s.setPulauPoco(jendelaAda, hasil, desc, gelembung);
     }
+
+    /** v28: kapan terakhir pulau Poco berisi notifikasi dari app KITA terlihat (uptime ms). */
+    static volatile long pulauKitaMs;
+    /** v28: kapan terakhir isi/jumlah pulau Poco berubah (gelembung kecil bisa tanpa nama app). */
+    static volatile long pulauBerubahMs;
+    private String tandaPulau = "";
 
     private final java.util.Set<String> idBaru = new java.util.HashSet<>();
 

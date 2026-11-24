@@ -221,7 +221,6 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
 - **Keputusan pengguna (24-11-2026): pendekatan A** = app KITA sendiri mengirim chat ke pulau asli
   Poco (focus notification). Pengguna TIDAK mau memasang/memakai app atau library orang lain
   (jangan sarankan pasang HyperBridge). Pil buatan sendiri (B) jadi cadangan.
-- Belum terbukti: apakah HyperOS menerima focus notification dari `com.kamu.island`.
 - Data HP (ADB 24-11-2026): POCO F7 `25053PC47G` (onyx_global), HyperOS `OS3.0.303.0.WOLIDXM`,
   region ID (ROM global, tanpa trik XMSF), Android 16, `persist.sys.feature.island=1`, protokol pulau 3.
   `content call canShowFocus` dari adb shell ditolak (uid 2000); izin hanya bisa dicek dari dalam app.
@@ -234,3 +233,13 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   content-desc = nama app kita "Dynamic Island"). Saat pulau hotspot sudah aktif, pulau kita tampil
   sebagai gelembung `small_island_view` di sampingnya. Uji via ADB:
   `am broadcast -a com.kamu.island.TES --ez tes_pulau true`.
+- **Lebar pulau asli = mengikuti panjang teks** (template sama dengan pulau hotspot). Supaya chat
+  selebar pulau hotspot (622 px), `PulauPoco.samakanLebar()` menambah spasi (rata kanan) / memotong "…"
+  sampai lebar teks = "3 perangkat" (15 sp medium). Hasil 614–622 px (font HyperOS sedikit beda).
+  Kanan TANPA picInfo (varian 2); dengan gambar 1x1 + content pulau jadi terlalu lebar (~785 px).
+  `maxSize` tidak berpengaruh.
+- **v27.2 (A2)**: chat (non layar penuh) dikirim ke pulau asli (`kirimKePulauAsli()`), satu ID (7702),
+  7 detik, ketuk = contentIntent asli. Cadangan: kalau 1,5 detik tidak terbaca di aksesibilitas
+  (`IslandA11y.pulauKitaMs` / `pulauBerubahMs`) -> pil sendiri. Chat asli dihapus -> pulau ditutup.
+  Pop-up (heads-up) WA TIDAK bisa diblok dari app; pengguna mematikan "Notifikasi mengambang" per app
+  (tombol di layar app). Layar penuh/game masih memakai pil sendiri (Bagian 3).

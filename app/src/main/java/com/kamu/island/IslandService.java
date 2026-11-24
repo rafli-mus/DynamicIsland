@@ -2021,7 +2021,8 @@ public class IslandService extends NotificationListenerService {
                     return;
                 }
                 if (i.getBooleanExtra("tes_pulau", false)) {
-                    PulauPoco.tes(IslandService.this);
+                    String j = i.getStringExtra("judul");
+                    PulauPoco.tes(IslandService.this, i.getIntExtra("varian", 1), j == null ? "Tes" : j);
                     return;
                 }
                 if (i.getBooleanExtra("dump_sb", false)) {
@@ -2191,8 +2192,56 @@ public class IslandService extends NotificationListenerService {
             log("Notif " + pkg + " disimpan (layar penuh), tampil saat status bar ditarik");
             return;
         }
+        if (kirimKePulauAsli(sbn, title.toString())) return;
         tampilkanChat(sbn);
     }
+
+    // ---------------------------------------------------------------- v28: pulau ASLI Poco
+
+    private StatusBarNotification cekSbn;
+    private long cekT0;
+    private String kunciChatAsli;
+
+    /** true = chat sudah dikirim ke pulau asli Poco (pil kita tidak melebar). */
+    private boolean kirimKePulauAsli(StatusBarNotification sbn, String judul) {
+        try {
+            String alasan = PulauPoco.alasanTidakSiap(this);
+            if (alasan != null) {
+                log("Pulau asli tidak dipakai (" + alasan + "): pakai pil sendiri");
+                return false;
+            }
+            antisipasiPoco(1500);
+            if (!PulauPoco.kirimChat(this, sbn.getPackageName(), judul, sbn.getNotification().contentIntent))
+                return false;
+            kunciChatAsli = sbn.getKey();
+            cekSbn = sbn;
+            cekT0 = android.os.SystemClock.uptimeMillis();
+            h.removeCallbacks(cekPulauAsli);
+            h.postDelayed(cekPulauAsli, 1500);
+            return true;
+        } catch (Throwable t) {
+            log("Pulau asli error, pakai pil sendiri: " + android.util.Log.getStackTraceString(t));
+            return false;
+        }
+    }
+
+    /** Pulau asli ternyata tidak muncul (ditolak HyperOS)? Tampilkan lewat pil sendiri. */
+    private final Runnable cekPulauAsli = new Runnable() {
+        @Override public void run() {
+            StatusBarNotification s = cekSbn;
+            cekSbn = null;
+            if (s == null) return;
+            if (IslandA11y.instance == null || !pulauPernahTerbaca) {
+                log("Pulau asli: tidak bisa dicek (aksesibilitas mati), dianggap tampil");
+                return;
+            }
+            if (IslandA11y.pulauKitaMs >= cekT0) { log("Pulau asli tampil (terbaca)"); return; }
+            if (IslandA11y.pulauBerubahMs >= cekT0) { log("Pulau asli tampil (pulau Poco berubah)"); return; }
+            log("Pulau asli TIDAK terlihat 1,5 detik: cadangan pil sendiri");
+            PulauPoco.hapusChat(IslandService.this);
+            tampilkanChat(s);
+        }
+    };
 
     private final Set<String> kunciPulau = new HashSet<>();
 
@@ -2262,6 +2311,12 @@ public class IslandService extends NotificationListenerService {
     @Override
     public void onNotificationRemoved(StatusBarNotification sbn) {
         kunciPulau.remove(sbn.getKey());
+        // Chat aslinya sudah dibaca/dihapus: pulau asli kita ikut ditutup.
+        if (sbn.getKey().equals(kunciChatAsli)) {
+            kunciChatAsli = null;
+            PulauPoco.hapusChat(this);
+            log("Chat asli dihapus: pulau asli ditutup");
+        }
         refresh();
     }
 
