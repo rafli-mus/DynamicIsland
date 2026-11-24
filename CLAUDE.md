@@ -314,3 +314,19 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
 - Dua salinan IslandService bisa hidup bersamaan setelah pemulihan: `bersihkan()` melepas SEMUA
   (termasuk penerima siaran tes); `instance` hanya dikosongkan oleh salinan yang aktif.
 - **v28.0 (24-11-2026)**: Bagian 1-5 selesai. Uji regresi: panel, chat, 3 jendela, tanpa crash.
+- **v28.1 (24-11-2026): pil "naik" / berkedip di aplikasi biasa (screenshot 17.08 pengguna)**. Penyebab:
+  (1) insets jendela detektor (TYPE_ACCESSIBILITY_OVERLAY) MACET "status bar hilang" -> tidak bisa jadi
+  konfirmasi; (2) saat PINDAH APLIKASI aksesibilitas kehilangan status bar 380-500 ms padahal status bar
+  tetap terlihat -> dianggap layar penuh -> status bar "ditarik di game" -> pil turun lalu `pudarIntip`
+  menaikkannya keluar layar. Perbaikan: `cekLayarPenuhA11y` menunggu >= 650 ms kalau aplikasi aktif
+  berganti/null di sekitar itu (`waktuGantiAplikasi` dari `setInfoLayar`), 200 ms kalau aplikasi sama
+  (layar penuh asli); layar penuh < 1,5 dtk di HP tegak = bukan game (`LAYAR_PENUH_PALSU_MS`);
+  `pudarIntip` hanya saat HP MIRING (tegak: tunggu laporan a11y). Terbukti: 5x buka app 0 kedipan
+  (861 frame), layar penuh Chrome (halaman tes data: URL + requestFullscreen) masuk/intip/keluar OK.
+  Debug: `DEBUG_SB = true` menulis `[sb]` (insets, a11y status bar, aplikasi aktif) ke log.
+  Sisa: masuk layar penuh di HP tegak, pil masih terlihat ~0,5 dtk setelah status bar hilang (a11y telat).
+- JANGAN membuka chat pribadi pengguna lewat `adb input` untuk tes (pengguna keberatan). Pakai app
+  non-pribadi (Setelan, Kalkulator, Chrome halaman tes) atau minta pengguna.
+- "Notifikasi mengambang" dimatikan untuk 47 app (kecuali Telepon, Jam, app kita) lewat skrip
+  uiautomator di halaman `APP_NOTIFICATION_SETTINGS` (force-stop `com.miui.notification` dulu, kalau tidak
+  halaman app sebelumnya yang terbuka). Setelan ini tidak terbaca di dumpsys/settings.

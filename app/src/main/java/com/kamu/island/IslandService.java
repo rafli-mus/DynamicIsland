@@ -932,6 +932,10 @@ public class IslandService extends NotificationListenerService {
             } else {
                 sbTampil = ins.getSystemWindowInsetTop() > 0;
             }
+            if (sbTampil != insetsSbTampil) {
+                if (!sbTampil) insetsHilangSejak = SystemClock.uptimeMillis();
+                if (DEBUG_SB) log("[sb] insets status bar " + (sbTampil ? "tampil" : "hilang"));
+            }
             insetsSbTampil = sbTampil;
             if (sbTampil && !pernahLihatStatusBar) {
                 pernahLihatStatusBar = true;
@@ -961,6 +965,10 @@ public class IslandService extends NotificationListenerService {
         @Override public void run() {
             if (pill == null || !intipGame || fullscreen || expanded || peeking || shadeOpen
                     || peekWin != null) return;
+            // HP tegak (mis. keluar dari video/foto layar penuh): status bar biasanya tetap
+            // terlihat, jangan menebak. Pil sempat hilang 1,3 detik / terlihat terlalu tinggi
+            // (terekam). Kalau status bar memang hilang, aksesibilitas yang melaporkan.
+            if (!layarMiring()) return;
             naikBersamaStatusBar();
             h.removeCallbacks(pulihIntip);
             h.postDelayed(pulihIntip, 1300);
@@ -995,17 +1003,39 @@ public class IslandService extends NotificationListenerService {
     private boolean statusBarPernahTerbaca = false;
     private boolean insetsSbTampil = true;
     private long statusBarHilangSejak = 0;
+    private String alasanLayarPenuh = "detektor";
+    private long insetsHilangSejak = 0;
+    private long waktuGantiAplikasi = 0;
+    private static final long STATUS_BAR_HILANG_MIN_MS = 650;
+    static boolean DEBUG_SB = false;
+    // Layar penuh yang hanya sekejap saat HP tegak (mis. membuka aplikasi, splash screen)
+    // bukan game: jangan sampai pil memakai perilaku "status bar ditarik di game"
+    // (turun/naik bersama status bar), yang membuat pil terlihat terlalu tinggi.
+    private static final long LAYAR_PENUH_PALSU_MS = 1500;
+    private long layarPenuhSejak = 0;
+    private boolean layarPenuhSesiBaru = false;
     private final Runnable cekLayarPenuhA11y = new Runnable() {
         @Override public void run() {
             if (statusBarA11y || shadeOpen || fullscreen) return;
             // Saat membuka aplikasi, jendela status bar sempat tidak terbaca sebentar padahal
             // tidak layar penuh. Pastikan juga dari insets sistem (game benar-benar menyembunyikan
             // status bar). Kalau insets tidak pernah berubah, setelah 1 detik tetap dianggap layar penuh.
-            if (pernahLihatStatusBar && insetsSbTampil
-                    && SystemClock.uptimeMillis() - statusBarHilangSejak < 1000) {
+            long lama = SystemClock.uptimeMillis() - statusBarHilangSejak;
+            if (pernahLihatStatusBar && insetsSbTampil && lama < 1000) {
                 h.postDelayed(this, 100);
                 return;
             }
+            // Saat PINDAH APLIKASI (buka app / Home) aksesibilitas kehilangan status bar 380-500 ms
+            // padahal status bar tetap terlihat (pil sempat berkedip): tunggu >= 650 ms.
+            // Layar penuh di aplikasi yang sama (video, foto, game): cukup 200 ms seperti dulu.
+            // (Insets jendela detektor tidak dipakai di sini: bisa macet "hilang" di HyperOS 3.)
+            boolean pindahApp = waktuGantiAplikasi >= statusBarHilangSejak - 600;
+            if (pindahApp && lama < STATUS_BAR_HILANG_MIN_MS) {
+                h.postDelayed(this, 50);
+                return;
+            }
+            alasanLayarPenuh = (pindahApp ? "pindah aplikasi, " : "") + "status bar tak terbaca "
+                    + lama + " ms";
             setFullscreen(true);
         }
     };
@@ -1018,6 +1048,7 @@ public class IslandService extends NotificationListenerService {
         }
         if (!statusBarPernahTerbaca || terlihat == statusBarA11y) return;
         statusBarA11y = terlihat;
+        if (DEBUG_SB) log("[sb] a11y status bar " + (terlihat ? "tampil" : "hilang"));
         h.removeCallbacks(cekLayarPenuhA11y);
         if (terlihat) {
             if (fullscreen) setFullscreen(false);
@@ -1109,8 +1140,14 @@ public class IslandService extends NotificationListenerService {
      * layar berputar), bukan menunggu layar penuh terdeteksi.
      */
     void setInfoLayar(boolean miringLayar, boolean miringJendela, String aktif) {
-        if (pill == null) return;
         long now = SystemClock.uptimeMillis();
+        // Pindah aplikasi (aplikasi aktif berganti / sedang tak terbaca): status bar bisa
+        // tak terbaca sesaat walau tetap terlihat (lihat cekLayarPenuhA11y).
+        if (aktif == null || !aktif.equals(paketAktifTerakhir)) {
+            if (DEBUG_SB && now - waktuGantiAplikasi > 300) log("[sb] aplikasi aktif: " + aktif);
+            waktuGantiAplikasi = now;
+        }
+        if (pill == null) return;
         // Bentuk jendela aplikasi lebih cepat dari putaran layar, tapi sesaat setelah layar
         // berputar jendela lama kadang masih terbaca: saat itu pakai arah layar saja.
         boolean miring = now - waktuLayarBerubah < 700 ? miringLayar : miringJendela;
@@ -1148,6 +1185,11 @@ public class IslandService extends NotificationListenerService {
     }
 
     private String paketLayarPenuh = null;
+
+    private boolean layarMiring() {
+        return getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+    }
 
     @Override
     public void onConfigurationChanged(android.content.res.Configuration c) {
@@ -1236,10 +1278,24 @@ public class IslandService extends NotificationListenerService {
             paketLayarPenuh = a11y != null ? a11y.paketAplikasiAktif() : null;
             if (!sesiGame) pocoAdaDiGame = yielded
                     || SystemClock.uptimeMillis() - pulauTerakhirTerlihat < 3000;
+            layarPenuhSesiBaru = !sesiGame;
+            layarPenuhSejak = SystemClock.uptimeMillis();
             sesiGame = true;
             intipGame = false;
             h.removeCallbacks(akhirSesiGame);
+        } else if (sesiGame && layarPenuhSesiBaru && !layarMiring()
+                && SystemClock.uptimeMillis() - layarPenuhSejak < LAYAR_PENUH_PALSU_MS) {
+            // Layar penuh hanya sekejap di HP tegak: bukan game, kembali normal.
+            log("Layar penuh hanya " + (SystemClock.uptimeMillis() - layarPenuhSejak)
+                    + " ms (HP tegak): bukan game, pil normal");
+            sesiGame = false;
+            intipGame = false;
+            layarPenuhSesiBaru = false;
+            h.removeCallbacks(akhirSesiGame);
+            h.removeCallbacks(pudarIntip);
+            h.removeCallbacks(pulihIntip);
         } else if (sesiGame) {
+            layarPenuhSesiBaru = false;
             intipGame = true;
             h.removeCallbacks(akhirSesiGame);
             h.postDelayed(akhirSesiGame, BATAS_INTIP_MS);
@@ -1257,8 +1313,9 @@ public class IslandService extends NotificationListenerService {
             if (turunAnim != null) turunAnim.cancel();
             turunY = 0;
         }
-        log(fs ? "Layar penuh (detektor kita): pil utama disembunyikan, mode game = " + modeGame()
-                : "Status bar tampil: pil ditampilkan");
+        log(fs ? "Layar penuh (" + alasanLayarPenuh + "): pil utama disembunyikan, mode game = "
+                + modeGame() : "Status bar tampil: pil ditampilkan");
+        alasanLayarPenuh = "detektor";
         h.post(this::perbaruiPilKamera);
         if (fs) { hapusTutupIkon(); hapusTutupDiam(false); }
         if (fs) {
