@@ -149,7 +149,7 @@ public class MainActivity extends Activity {
 
     private String statusTeks() {
         IslandService s = IslandService.instance;
-        String st = "Versi 27.1 (uji A1)\n"
+        String st = "Versi 27.2 (A2: chat ke pulau asli)\n"
                 + "Izin tampil di atas : " + (Settings.canDrawOverlays(this) ? "YA" : "BELUM") + "\n"
                 + "Akses notifikasi    : " + (s != null ? "AKTIF" : "BELUM / mati") + "\n"
                 + "Aksesibilitas       : " + (IslandA11y.instance != null ? "AKTIF" : "mati") + "\n"
