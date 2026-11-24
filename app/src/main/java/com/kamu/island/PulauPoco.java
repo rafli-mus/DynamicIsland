@@ -89,7 +89,7 @@ public final class PulauPoco {
     // ---------------------------------------------------------------- chat (A2)
 
     static final int ID_CHAT = 7702;
-    static final int DURASI_DETIK = 7;
+    static final int DURASI_DETIK = 5;
 
     /** Pengaturan pengguna: chat lewat pulau asli Poco (bawaan: ya). */
     static boolean dipakai(Context c) {

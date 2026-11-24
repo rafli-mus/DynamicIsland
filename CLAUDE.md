@@ -36,7 +36,7 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
    Notif: titik kamera menunggu (maks 0,3 detik) sampai gambar ikon siap, supaya ikon bergeser
    BERSAMAAN dengan pil tumbuh.
 2. **Notifikasi asli** (chat, DM, email, dari aplikasi apa saja): pil melebar seukuran pulau Poco
-   (195x35 dp), ikon aplikasi di kiri dan judul (nama pengirim) di kanan, tampil 7 detik.
+   (195x35 dp), ikon aplikasi di kiri dan judul (nama pengirim) di kanan, tampil 5 detik (v27.6, dulu 7).
    **Bisa ditekan** untuk membuka sumber notifikasinya, lalu kembali ke pil kecil.
    Notifikasi senyap, ongoing, layanan latar, sistem, dan ringkasan grup diabaikan.
 3. **Saat Hyper Island Poco aktif**, pil kita mengalah: menyusut ke kamera, lalu pulau Poco tumbuh.
@@ -239,7 +239,7 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
   Kanan TANPA picInfo (varian 2); dengan gambar 1x1 + content pulau jadi terlalu lebar (~785 px).
   `maxSize` tidak berpengaruh.
 - **v27.2 (A2)**: chat (non layar penuh) dikirim ke pulau asli (`kirimKePulauAsli()`), satu ID (7702),
-  7 detik, ketuk = contentIntent asli. Cadangan: kalau 1,5 detik tidak terbaca di aksesibilitas
+  5 detik, ketuk = contentIntent asli. Cadangan: kalau 1,5 detik tidak terbaca di aksesibilitas
   (`IslandA11y.pulauKitaMs` / `pulauBerubahMs`) -> pil sendiri. Chat asli dihapus -> pulau ditutup.
   Pop-up (heads-up) WA TIDAK bisa diblok dari app; pengguna mematikan "Notifikasi mengambang" per app
   (tombol di layar app). Layar penuh/game masih memakai pil sendiri (Bagian 3).

@@ -93,7 +93,7 @@ public class IslandService extends NotificationListenerService {
     private static final float IKON = 22f;               // dp
     private static final float PAD_KIRI = 28 / 3.2f;     // tengah ikon di 63 px dari tepi kiri
     private static final float PAD_KANAN = 38 / 3.2f;    // ujung teks 40 px dari tepi kanan
-    private static final int DURASI_MS = 7000;    // lama notifikasi tampil (7 detik)
+    private static final int DURASI_MS = 5000;    // lama notifikasi tampil (5 detik, permintaan pengguna)
     private static final int CEK_ULANG_MS = 1000;
     private static final int LAMA_CAS = 4000;
     private static final int LAMA_SENYAP = 2500;
