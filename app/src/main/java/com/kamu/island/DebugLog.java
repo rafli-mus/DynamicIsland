@@ -31,7 +31,7 @@ public final class DebugLog {
     public static synchronized void init(Context c) {
         if (berkas != null) return;
         try {
-            berkas = new File(c.getApplicationContext().getFilesDir(), "log.txt");
+            berkas = new File(Pengaturan.dp(c).getFilesDir(), "log.txt");
             ArrayDeque<String> lama = new ArrayDeque<>();
             if (berkas.exists()) {
                 try (BufferedReader r = new BufferedReader(new FileReader(berkas))) {

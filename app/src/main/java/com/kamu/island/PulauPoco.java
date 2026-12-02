@@ -96,7 +96,7 @@ public final class PulauPoco {
 
     /** Pengaturan pengguna: chat lewat pulau asli Poco (bawaan: ya). */
     static boolean dipakai(Context c) {
-        return c.getSharedPreferences("pengaturan", Context.MODE_PRIVATE).getBoolean("pulau_asli", true);
+        return Pengaturan.ambil(c).getBoolean("pulau_asli", true);
     }
 
     /** null = siap mengirim ke pulau asli; selain itu alasan memakai pil sendiri. */
@@ -124,7 +124,7 @@ public final class PulauPoco {
             Bitmap ikon = ikonApp(c, pkg);
             String teks = samakanLebar(c, nama);
             // Bagian 5: "perluas" = ketuk pulau membuka kartu notifikasi melayang (HyperOS), bukan chat.
-            boolean perluas = "perluas".equals(c.getSharedPreferences("pengaturan", Context.MODE_PRIVATE)
+            boolean perluas = "perluas".equals(Pengaturan.ambil(c)
                     .getString("ketuk", "buka"));
             perluasBerikut = perluas;
             kartuJudul = nama;

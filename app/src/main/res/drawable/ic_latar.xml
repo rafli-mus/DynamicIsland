@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v28.2: permintaan pengguna = logo transparan, kosong -->
+<color xmlns:android="http://schemas.android.com/apk/res/android" android:color="@android:color/transparent"/>

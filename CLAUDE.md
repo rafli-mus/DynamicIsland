@@ -330,3 +330,40 @@ ukuran, posisi, warna, dan animasi harus terasa menyatu dengan pulau asli Poco.
 - "Notifikasi mengambang" dimatikan untuk 47 app (kecuali Telepon, Jam, app kita) lewat skrip
   uiautomator di halaman `APP_NOTIFICATION_SETTINGS` (force-stop `com.miui.notification` dulu, kalau tidak
   halaman app sebelumnya yang terbuka). Setelan ini tidak terbaca di dumpsys/settings.
+- **v28.2 (25-11-2026): aturan tampil/sembunyi pil (permintaan pengguna)**:
+  - Layar kunci = jendela SystemUI besar yang SAMA dengan panel. Bedakan dari isi: panel/pusat kontrol di
+    layar kunci punya `notification_shade_shortcut_top` / `big_time` terlihat; layar kunci biasa punya
+    `keyguard_root_view`. Layar kunci: pil tampil, status bar dianggap terlihat (tak ada jendela status bar).
+    `cmd statusbar collapse` TIDAK menutup panel di layar kunci (usap ke atas).
+  - Disembunyikan lewat jalur "panel" (`setShadeOpen(open, alasan)`): panel, layar mati/AOD
+    (`!isInteractive`, sudah false saat layar kunci memudar ke AOD), aplikasi kamera.
+  - Kamera: paket dari intent kamera (`com.android.camera`). Sinyal tercepat = `TorchCallback.onTorchModeUnavailable`
+    (kamera dibuka; `AvailabilityCallback` TIDAK pernah terpanggil di HyperOS 3) + belum ada jendela aplikasi
+    terbaca (jendela kamera baru terbaca ~0,45 dtk SETELAH status bar disembunyikan). Diabaikan kalau HP
+    terkunci (buka-kunci-wajah memakai kamera depan). Lalu jendela aplikasi PALING ATAS (bukan aktif).
+  - Buka kunci (USER_PRESENT, wajah/sidik jari/PIN): pil "Terbuka" + gembok membuka (`GembokDrawable`).
+  - Buka-kunci-wajah: ikon wajah Poco (`miui_keyguard_face_unlock_view`, [569,132]-[711,228]) TIDAK bisa
+    dihapus (SystemUI). Sempat dicoba: ikon wajah di dalam pil + ikon Poco ditutup tambalan screenshot.
+    GAGAL & dibuang atas keputusan pengguna: ikon Poco beranimasi/bergeser keluar dari batas a11y (bekas
+    terlihat di screenshot pengguna), layar PIN tak bisa di-screenshot. Pengguna juga TIDAK mau kotak besar.
+    **Saran pengguna (dipakai)**: selama ikon wajah Poco terlihat (memindai ~5 dtk / centang menunggu usap),
+    pil DISEMBUNYIKAN; setelah ikon hilang pil tumbuh dari kamera. Ikon baru terbaca ~0,2 dtk setelah layar
+    menyala: kalau buka-kunci-wajah pernah terlihat, pil menunggu 400 ms setelah layar nyala (`TUNGGU_WAJAH_MS`).
+    Reaksi gembok "Terbuka" saat kunci terbuka tetap ada.
+  - Pulau asli Poco tidak menampilkan chat di layar kunci: di layar kunci chat langsung pakai pil sendiri.
+  - Direct boot: layanan `directBootAware`, pengaturan & log di penyimpanan device-protected (`Pengaturan.java`;
+    log di `/data/user_de/0/com.kamu.island/files/log.txt`, baca `run-as`). **TERBUKTI (25-11-2026)**: setelah
+    restart, app hidup ~beberapa detik setelah boot, aksesibilitas tersambung, pil tampil di layar kunci
+    SEBELUM buka kunci pertama (`sys.user.0.ce_available` kosong). Setelah restart tidak ada ikon wajah (PIN dulu).
+  - ViewPropertyAnimator: `setStartDelay` MENEMPEL ke animasi berikutnya (ikon telat memudar) -> selalu reset.
+  - Debug: `--ez dump_jendela true` = semua jendela + ID elemen terlihat + status keyguard.
+  - Layar PIN/pola/sandi (`keyguard_security_container` terlihat): pengguna minta pil DISEMBUNYIKAN (bawaan
+    Poco saja). Layar PIN FLAG_SECURE: screenshot (adb & aksesibilitas) hitam, warna latar tak terbaca.
+    Usap ke atas (640,2500->1000) membuka layar PIN.
+  - Logo: pengguna minta TRANSPARAN/kosong (adaptive icon, semua lapisan transparan).
+  - Uji ulang 25-11-2026 (setelah restart): panel, pusat kontrol, chat (pulau asli), pindah app (tanpa kedip),
+    layar penuh Chrome (halaman `data:` harus dibuka dengan `-n com.android.chrome/com.google.android.apps.chrome.Main`),
+    kamera, layar PIN, layar kunci, buka kunci PIN -> "Terbuka": OK. `cmd audio set-ringer-mode` TIDAK memunculkan
+    pulau Poco (pil menyusut lalu kembali setelah 1,2 dtk). Masuk layar penuh HP tegak: status bar hilang di
+    sistem, a11y baru melapor +0,36 dtk, +0,2 dtk jeda pengaman = pil telat ~0,57 dtk (jeda tidak diubah:
+    mencegah kedip pindah app). Debug: `--ez debug_sb true`.

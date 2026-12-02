@@ -40,10 +40,74 @@ public class IslandA11y extends AccessibilityService {
         super.onCreate();
         Penjaga.mulai(this, "aksesibilitas");
         DebugLog.add("Aksesibilitas dibuat (proses " + android.os.Process.myPid() + ")");
+        km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+        pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        // Layar mati/nyala tidak selalu memicu kejadian aksesibilitas: cek sendiri.
+        android.content.IntentFilter f = new android.content.IntentFilter();
+        f.addAction(Intent.ACTION_SCREEN_OFF);
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_USER_PRESENT);
+        try { registerReceiver(layar, f); } catch (Exception ignored) { }
+        try {
+            ((android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE))
+                    .registerAvailabilityCallback(kameraCb, h);
+            ((android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE))
+                    .registerTorchCallback(senterCb, h);
+        } catch (Exception ignored) { }
     }
+
+    private final android.content.BroadcastReceiver layar = new android.content.BroadcastReceiver() {
+        @Override public void onReceive(android.content.Context c, Intent i) {
+            DebugLog.add("Layar: " + i.getAction().replace("android.intent.action.", ""));
+            cekSemua();
+            cekCepat(30);
+            h.removeCallbacks(cek);
+            h.postDelayed(cek, 600);
+            if (Intent.ACTION_USER_PRESENT.equals(i.getAction())) {
+                IslandService s = IslandService.instance;
+                if (s != null) s.kunciDibuka();
+            }
+        }
+    };
+
+    private long kameraDipakaiSejak = -100000;
+    private final android.hardware.camera2.CameraManager.AvailabilityCallback kameraCb =
+            new android.hardware.camera2.CameraManager.AvailabilityCallback() {
+        @Override public void onCameraUnavailable(String id) {
+            // Kamera depan dipakai buka-kunci-wajah saat HP terkunci: bukan aplikasi kamera.
+            if (km != null && km.isKeyguardLocked()) return;
+            kameraDipakaiSejak = android.os.SystemClock.uptimeMillis();
+            if (DEBUG_KAMERA) android.util.Log.d("IslandDbg", "kamera dipakai " + id + " atas=" + paketAplikasiPalingAtas());
+            cekCepat(30);
+            h.removeCallbacks(cek);
+            h.postDelayed(cek, 2050);
+        }
+        @Override public void onCameraAvailable(String id) { }
+    };
+
+    // Senter "tidak tersedia" = kamera sedang dibuka aplikasi lain (AvailabilityCallback tidak
+    // pernah terpanggil di HyperOS 3 untuk aplikasi tanpa izin kamera).
+    private final android.hardware.camera2.CameraManager.TorchCallback senterCb =
+            new android.hardware.camera2.CameraManager.TorchCallback() {
+        @Override public void onTorchModeUnavailable(String id) {
+            if (DEBUG_KAMERA) android.util.Log.d("IslandDbg", "senter tak tersedia " + id);
+            kameraCb.onCameraUnavailable(id);
+        }
+        @Override public void onTorchModeChanged(String id, boolean nyala) {
+            if (DEBUG_KAMERA) android.util.Log.d("IslandDbg", "senter tersedia " + id + " nyala=" + nyala);
+            kameraCb.onCameraAvailable(id);
+        }
+    };
 
     @Override
     public void onDestroy() {
+        try { unregisterReceiver(layar); } catch (Exception ignored) { }
+        try {
+            ((android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE))
+                    .unregisterAvailabilityCallback(kameraCb);
+            ((android.hardware.camera2.CameraManager) getSystemService(CAMERA_SERVICE))
+                    .unregisterTorchCallback(senterCb);
+        } catch (Exception ignored) { }
         DebugLog.add("Aksesibilitas dihancurkan");
         if (instance == this) instance = null;
         super.onDestroy();
@@ -77,6 +141,8 @@ public class IslandA11y extends AccessibilityService {
             }
         }
         CharSequence p = e.getPackageName();
+        if (DEBUG_KAMERA) android.util.Log.d("IslandDbg", AccessibilityEvent.eventTypeToString(t) + " pkg=" + p
+                + " atas=" + paketAplikasiPalingAtas() + " aktif=" + paketAplikasiAktif());
         if (t == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED) {
             if (p == null) return;
             if (PKG_PULAU.contentEquals(p)) { bacaPulauNanti(); return; }
@@ -84,6 +150,16 @@ public class IslandA11y extends AccessibilityService {
             // tapi hanya selama panel belum terbuka (supaya animasi tidak tersendat).
             if (PKG_SYSUI.contentEquals(p) && !panelBuka) cekCepat(10);
             return;
+        }
+        // Aplikasi kamera dibuka: kejadian jendelanya datang ~0,7 detik lebih cepat daripada
+        // jendela aktif yang terbaca (pil sempat terlihat di atas kamera).
+        if (t == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && p != null && aplikasiKamera(p.toString())) {
+            String a = paketAplikasiAktif();
+            if (!aplikasiKamera(a)) {
+                kameraEventMs = android.os.SystemClock.uptimeMillis();
+                aktifSebelumKamera = a;
+                h.postDelayed(cek, 1550);
+            }
         }
         cekSemua();
         // Daftar jendela sistem kadang baru diperbarui 100-300 ms setelah kejadian:
@@ -96,6 +172,7 @@ public class IslandA11y extends AccessibilityService {
 
     static final String PKG_SYSUI = "com.android.systemui";
     static boolean DEBUG = false;
+    static boolean DEBUG_KAMERA = false;
     private int sisaCepat = 0;
     private boolean panelBuka = false;
     private final Runnable cepat = new Runnable() {
@@ -138,6 +215,18 @@ public class IslandA11y extends AccessibilityService {
             }
         } catch (Exception ignored) { }
         return sb.toString();
+    }
+
+    /** Paket jendela aplikasi paling atas (getWindows() berurutan dari atas), aktif atau belum. */
+    String paketAplikasiPalingAtas() {
+        try {
+            for (AccessibilityWindowInfo w : getWindows()) {
+                if (w.getType() != AccessibilityWindowInfo.TYPE_APPLICATION) continue;
+                AccessibilityNodeInfo root = w.getRoot();
+                return root != null && root.getPackageName() != null ? root.getPackageName().toString() : null;
+            }
+        } catch (Exception ignored) { }
+        return null;
     }
 
     /** Paket aplikasi di jendela aplikasi yang sedang aktif (null kalau tidak terbaca). */
@@ -361,6 +450,38 @@ public class IslandA11y extends AccessibilityService {
         return new Rect[]{ki, ka};
     }
 
+    /** Debug: semua jendela + ID elemen terlihat (jendela SystemUI besar), dan status keyguard. */
+    void dumpJendela() {
+        try {
+            android.app.KeyguardManager km = (android.app.KeyguardManager) getSystemService(KEYGUARD_SERVICE);
+            DebugLog.add("DUMP JENDELA keyguardLocked=" + km.isKeyguardLocked() + " deviceLocked=" + km.isDeviceLocked());
+            Rect r = new Rect();
+            for (AccessibilityWindowInfo w : getWindows()) {
+                w.getBoundsInScreen(r);
+                AccessibilityNodeInfo root = w.getRoot();
+                String pkg = root == null || root.getPackageName() == null ? "-" : root.getPackageName().toString();
+                DebugLog.add("J type=" + w.getType() + " layer=" + w.getLayer() + " '" + w.getTitle() + "' "
+                        + r.toShortString() + " pkg=" + pkg + " aktif=" + w.isActive());
+                if (root == null || r.height() < 1000) continue;
+                java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+                ArrayDeque<AccessibilityNodeInfo> q = new ArrayDeque<>();
+                q.add(root);
+                int batas = 1500;
+                while (!q.isEmpty() && batas-- > 0) {
+                    AccessibilityNodeInfo n = q.poll();
+                    if (!n.isVisibleToUser()) continue;
+                    String id = n.getViewIdResourceName();
+                    if (id != null) ids.add(id.substring(id.indexOf('/') + 1));
+                    for (int i = 0; i < n.getChildCount(); i++) {
+                        AccessibilityNodeInfo c = n.getChild(i);
+                        if (c != null) q.add(c);
+                    }
+                }
+                DebugLog.add("  ids: " + ids);
+            }
+        } catch (Throwable t) { DebugLog.error("dumpJendela", t); }
+    }
+
     /** Debug: tulis semua elemen jendela status bar ke log. */
     void dumpStatusBar() {
         try {
@@ -385,11 +506,77 @@ public class IslandA11y extends AccessibilityService {
         for (int i = 0; i < n.getChildCount(); i++) dumpNode(n.getChild(i), d + 1);
     }
 
+    private android.app.KeyguardManager km;
+    private android.os.PowerManager pm;
+    private static final String[] ID_PANEL_KUNCI = {
+            "com.android.systemui:id/notification_shade_shortcut_top",
+            "com.android.systemui:id/big_time",
+    };
+
+    private static final String[] ID_LAYAR_PIN = {"com.android.systemui:id/keyguard_security_container"};
+    private static final long TUNGGU_WAJAH_MS = 400;
+    private boolean wajahPernahAda = false, layarNyala = true;
+    private long waktuNyala = 0;
+    private static final String[] ID_IKON_WAJAH = {"com.android.systemui:id/miui_keyguard_face_unlock_view"};
+
+    /** Jendela SystemUI saat HP terkunci: panel/pusat kontrol ditarik (true) atau layar kunci biasa. */
+    private boolean panelDiLayarKunci(AccessibilityWindowInfo w) {
+        return adaTerlihat(w, ID_PANEL_KUNCI);
+    }
+
+    private boolean adaTerlihat(AccessibilityWindowInfo w, String[] ids) {
+        try {
+            AccessibilityNodeInfo root = w.getRoot();
+            if (root == null) return false;
+            for (String id : ids) {
+                for (AccessibilityNodeInfo n : root.findAccessibilityNodeInfosByViewId(id)) {
+                    if (n.isVisibleToUser()) return true;
+                }
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    private java.util.Set<String> kameraApps;
+    private long kameraEventMs = -100000;
+    private String aktifSebelumKamera;
+
+    /** Aplikasi kamera (apa pun yang menangani intent kamera) sedang di depan. */
+    boolean aplikasiKamera(String pkg) {
+        if (pkg == null) return false;
+        if (kameraApps == null) {
+            java.util.Set<String> set = new java.util.HashSet<>();
+            set.add("com.android.camera");
+            String[] aksi = {android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA,
+                    android.provider.MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA_SECURE,
+                    android.provider.MediaStore.INTENT_ACTION_VIDEO_CAMERA,
+                    android.provider.MediaStore.ACTION_IMAGE_CAPTURE};
+            try {
+                for (String a : aksi) {
+                    for (android.content.pm.ResolveInfo ri : getPackageManager()
+                            .queryIntentActivities(new android.content.Intent(a), 0)) {
+                        set.add(ri.activityInfo.packageName);
+                    }
+                }
+            } catch (Exception ignored) { }
+            kameraApps = set;
+            DebugLog.add("Aplikasi kamera: " + set);
+        }
+        return kameraApps.contains(pkg);
+    }
+
     /** Panel notifikasi terbuka = ada jendela sistem yang hampir selebar & setinggi layar. */
     private void cekPanel() {
         boolean buka = false;
         boolean statusBar = false;
+        boolean kunci = false;
+        boolean layarPin = false;
+        boolean ikonWajah = false;
         try {
+            // v28.2: layar kunci memakai jendela SystemUI besar yang SAMA dengan panel notifikasi.
+            // Bedanya dari isinya: panel (juga pusat kontrol) di layar kunci punya big_time /
+            // notification_shade_shortcut_top, layar kunci biasa tidak.
+            boolean terkunci = km != null && km.isKeyguardLocked();
             // Ukuran layar sesuai arah HP saat ini (tegak / miring).
             android.graphics.Point uk = new android.graphics.Point();
             ((android.hardware.display.DisplayManager) getSystemService(DISPLAY_SERVICE))
@@ -416,6 +603,16 @@ public class IslandA11y extends AccessibilityService {
                     }
                 } catch (Exception ignored) { }
                 if (!pkg.isEmpty() && !pkg.equals("com.android.systemui")) continue;
+                // Layar PIN / pola / sandi: permintaan pengguna = pil disembunyikan (bawaan Poco saja).
+                if (terkunci && adaTerlihat(w, ID_LAYAR_PIN)) { layarPin = true; statusBar = true; continue; }
+                if (terkunci && !panelDiLayarKunci(w)) {
+                    // Layar kunci: status bar-nya bagian dari jendela ini (bukan layar penuh).
+                    kunci = true;
+                    // Saran pengguna: selama ikon wajah Poco tampil (memindai / centang), pil menunggu.
+                    if (adaTerlihat(w, ID_IKON_WAJAH)) ikonWajah = true;
+                    statusBar = true;
+                    continue;
+                }
                 buka = true;
             }
         } catch (Exception ignored) { }
@@ -444,9 +641,42 @@ public class IslandA11y extends AccessibilityService {
             }
         } catch (Exception ignored) { }
         panelBuka = buka;
+        // Kondisi lain yang menyembunyikan pil dengan animasi yang sama seperti panel:
+        // layar mati / AOD, dan aplikasi kamera di depan (pulau Poco juga tidak tampil).
+        String alasan = buka ? "panel notifikasi" : layarPin ? "layar PIN"
+                : ikonWajah ? "ikon wajah Poco tampil" : null;
+        if (ikonWajah) wajahPernahAda = true;
+        // Layar baru menyala di layar kunci: ikon wajah Poco baru terbaca ~0,2 detik kemudian.
+        // Pil menunggu sebentar supaya tidak sempat muncul sekejap lalu hilang lagi.
+        boolean nyala = pm != null && pm.isInteractive();
+        long now = android.os.SystemClock.uptimeMillis();
+        if (nyala && !layarNyala) waktuNyala = now;
+        layarNyala = nyala;
+        if (alasan == null && kunci && wajahPernahAda && now - waktuNyala < TUNGGU_WAJAH_MS) {
+            alasan = "menunggu ikon wajah Poco";
+            h.postDelayed(cek, TUNGGU_WAJAH_MS - (now - waktuNyala) + 20);
+        }
+        if (alasan == null && pm != null && !pm.isInteractive()) alasan = "layar mati";
+        if (alasan == null && aplikasiKamera(aktif)) alasan = "aplikasi kamera " + aktif;
+        // Jendela kamera sudah paling atas sebelum dianggap "aktif" (~0,4 detik lebih cepat).
+        if (alasan == null) {
+            String atas = paketAplikasiPalingAtas();
+            if (aplikasiKamera(atas)) alasan = "aplikasi kamera " + atas;
+            // Paling cepat: kamera mulai dipakai saat belum ada jendela aplikasi yang terbaca
+            // (aplikasi kamera sedang dibuka; status bar sudah disembunyikan ~0,25 detik sebelum
+            // jendelanya terbaca). Video call dll. tidak kena: jendela aplikasinya terbaca di atas.
+            if (alasan == null && atas == null && !kunci
+                    && android.os.SystemClock.uptimeMillis() - kameraDipakaiSejak < 2000)
+                alasan = "kamera dipakai, aplikasi kamera dibuka";
+        }
+        // Baru dibuka, jendela aktif belum berganti (masih aplikasi sebelumnya / tak terbaca).
+        // Begitu jendela aktif berganti (kamera atau aplikasi lain), jendela aktif yang dipakai.
+        if (alasan == null && android.os.SystemClock.uptimeMillis() - kameraEventMs < 1500
+                && (aktif == null || aktif.equals(aktifSebelumKamera))) alasan = "aplikasi kamera dibuka";
         IslandService s = IslandService.instance;
         if (s != null) {
-            s.setShadeOpen(buka);
+            s.setLayarKunci(kunci);
+            s.setShadeOpen(alasan != null, alasan);
             s.setInfoLayar(miring, miringJendela, aktif);
             s.setStatusBarA11y(statusBar);
         }

@@ -370,7 +370,7 @@ public class IslandService extends NotificationListenerService {
         if (r == null && peekWin != null && !pulauA11y.isEmpty()) peekWin.pocoHilang();
         if (r != null && !pulauPernahTerbaca) {
             pulauPernahTerbaca = true;
-            getSharedPreferences("pengaturan", MODE_PRIVATE).edit()
+            Pengaturan.ambil(this).edit()
                     .putBoolean("pulau_terbaca", true).apply();
             log("Pembacaan pulau Poco lewat aksesibilitas berfungsi");
         }
@@ -483,7 +483,7 @@ public class IslandService extends NotificationListenerService {
         h.postDelayed(() -> Penjaga.pulihkanA11y(this, "layanan notifikasi baru tersambung"), 2500);
         h.postDelayed(jagaA11y, 30000);
         // Diingat walau HP restart: supaya pil bisa menyusut duluan sebelum pulau Poco muncul.
-        if (getSharedPreferences("pengaturan", MODE_PRIVATE).getBoolean("pulau_terbaca", false))
+        if (Pengaturan.ambil(this).getBoolean("pulau_terbaca", false))
             pulauPernahTerbaca = true;
         // Notifikasi yang sudah ada sebelum layanan jalan bukan pemicu baru.
         try { for (StatusBarNotification n : getActiveNotifications()) kunciPulau.add(n.getKey()); }
@@ -1420,10 +1420,58 @@ public class IslandService extends NotificationListenerService {
     //  Panel notifikasi ditarik (dari aksesibilitas)
     // =================================================================
 
-    void setShadeOpen(boolean open) {
-        if (pill == null || open == shadeOpen) return;
+    // v28.2: layar kunci (sebelum PIN/sidik jari/wajah) = pil tampil seperti biasa.
+    private boolean layarKunci = false;
+    private String alasanSembunyi = null;
+
+    void setLayarKunci(boolean kunci) {
+        if (kunci == layarKunci) return;
+        layarKunci = kunci;
+        log(kunci ? "Layar kunci terlihat (pil tetap tampil)" : "Layar kunci tidak terlihat");
+    }
+
+    private static final long REAKSI_KUNCI_MS = 1500;
+
+    /**
+     * HP dibuka kuncinya (wajah, sidik jari, PIN, pola): seperti pulau Poco "sekilas",
+     * pil menyusut ke kamera lalu tumbuh menampilkan gembok yang terbuka, lalu kembali kecil.
+     */
+    void kunciDibuka() {
+        log("Kunci HP dibuka");
+        if (pill == null || yielded || shadeOpen || fullscreen || expanded || peeking
+                || peekWin != null || antisipasi) {
+            log("Reaksi buka kunci dilewati (" + (pill == null ? "pil belum ada" : yielded ? "pulau Poco"
+                    : shadeOpen ? alasanSembunyi : fullscreen ? "layar penuh" : "pil sedang dipakai") + ")");
+            return;
+        }
+        final GembokDrawable g = new GembokDrawable();
+        icon.setImageDrawable(g);
+        text.setText("Terbuka");
+        bukaIntent = null;
+        bukaKey = null;
+        animateTo(true);
+        // Gembok terbuka setelah isi pulau muncul.
+        ValueAnimator va = ValueAnimator.ofFloat(0f, 1f);
+        va.setStartDelay(SUSUT_MS + TITIK_DIAM_MS + 380);
+        va.setDuration(320);
+        va.setInterpolator(new DecelerateInterpolator(1.5f));
+        va.addUpdateListener(v -> g.setBuka((float) v.getAnimatedValue()));
+        va.start();
+        h.removeCallbacks(collapse);
+        h.postDelayed(collapse, REAKSI_KUNCI_MS + SUSUT_MS + TITIK_DIAM_MS);
+    }
+
+    void setShadeOpen(boolean open, String alasan) {
+        if (pill == null) return;
+        if (open && shadeOpen && alasan != null && !alasan.equals(alasanSembunyi)) {
+            log("Pil tetap tersembunyi: " + alasan);
+            alasanSembunyi = alasan;
+        }
+        if (open == shadeOpen) return;
         shadeOpen = open;
-        log(open ? "Panel notifikasi dibuka" : "Panel notifikasi ditutup");
+        if (open) log("Pil disembunyikan: " + alasan);
+        else log("Pil ditampilkan lagi (" + alasanSembunyi + " selesai)");
+        alasanSembunyi = open ? alasan : null;
         perbaruiPilKamera();
         // Gambar ikon disimpan selama panel terbuka: saat ditutup, ikon langsung bergeser
         // bersama pil yang tumbuh (tanpa menunggu screenshot baru).
@@ -1571,8 +1619,9 @@ public class IslandService extends NotificationListenerService {
     private void showContent(boolean show) {
         float to = show ? 1f : 0f;
         long d = show ? 160 : 50;
-        icon.animate().alpha(to).setDuration(d).start();
-        text.animate().alpha(to).setDuration(d).start();
+        // setStartDelay(0): pengaturan ViewPropertyAnimator menempel dari animasi sebelumnya.
+        icon.animate().setStartDelay(0).alpha(to).setDuration(d).start();
+        text.animate().setStartDelay(0).alpha(to).setDuration(d).start();
     }
 
     private void animateTo(final boolean expand) {
@@ -1833,7 +1882,7 @@ public class IslandService extends NotificationListenerService {
     };
 
     String modeChatPoco() {
-        return getSharedPreferences("pengaturan", MODE_PRIVATE).getString("mode_chat_poco", "kamera");
+        return Pengaturan.ambil(this).getString("mode_chat_poco", "kamera");
     }
 
     /** Kotak luar gelembung aktivitas Poco yang terlihat (termasuk cincin tepi). */
@@ -2190,7 +2239,7 @@ public class IslandService extends NotificationListenerService {
             @Override public void onReceive(Context c, Intent i) {
                 String m = i.getStringExtra("mode_chat_poco");
                 if (m != null) {
-                    getSharedPreferences("pengaturan", MODE_PRIVATE).edit()
+                    Pengaturan.ambil(IslandService.this).edit()
                             .putString("mode_chat_poco", m).apply();
                     log("MODE TES: chat saat Poco aktif = " + m);
                     return;
@@ -2208,7 +2257,7 @@ public class IslandService extends NotificationListenerService {
                 String ketuk = i.getStringExtra("ketuk");
                 String mati = i.getStringExtra("app_mati");
                 if (ketuk != null || mati != null) {
-                    android.content.SharedPreferences p = getSharedPreferences("pengaturan", MODE_PRIVATE);
+                    android.content.SharedPreferences p = Pengaturan.ambil(IslandService.this);
                     if (ketuk != null) p.edit().putString("ketuk", ketuk).apply();
                     if (mati != null) {
                         java.util.Set<String> ms = new java.util.HashSet<>();
@@ -2234,6 +2283,16 @@ public class IslandService extends NotificationListenerService {
                 if (i.getBooleanExtra("dump_app", false)) {
                     IslandA11y a = IslandA11y.instance;
                     if (a != null) a.dumpAtasAplikasi();
+                    return;
+                }
+                if (i.hasExtra("debug_sb")) {
+                    DEBUG_SB = i.getBooleanExtra("debug_sb", false);
+                    log("MODE TES: debug status bar = " + DEBUG_SB);
+                    return;
+                }
+                if (i.getBooleanExtra("dump_jendela", false)) {
+                    IslandA11y a = IslandA11y.instance;
+                    if (a != null) a.dumpJendela();
                     return;
                 }
                 if (i.getBooleanExtra("dump_sb", false)) {
@@ -2439,7 +2498,7 @@ public class IslandService extends NotificationListenerService {
      */
     void pulauKitaDiperluas(Rect r) {
         try {
-            String mode = getSharedPreferences("pengaturan", MODE_PRIVATE).getString("ketuk", "buka");
+            String mode = Pengaturan.ambil(this).getString("ketuk", "buka");
             long now = SystemClock.uptimeMillis();
             if (now - bukaTerakhir < 1500) return;
             bukaTerakhir = now;
@@ -2465,7 +2524,7 @@ public class IslandService extends NotificationListenerService {
 
     /** App yang pernah mengirim notif yang lolos filter (untuk daftar di layar app). */
     private void catatAppTerlihat(String pkg) {
-        android.content.SharedPreferences p = getSharedPreferences("pengaturan", MODE_PRIVATE);
+        android.content.SharedPreferences p = Pengaturan.ambil(this);
         java.util.Set<String> s = p.getStringSet("app_terlihat", new java.util.HashSet<>());
         if (s.contains(pkg)) return;
         java.util.Set<String> baru = new java.util.HashSet<>(s);
@@ -2475,7 +2534,7 @@ public class IslandService extends NotificationListenerService {
     }
 
     private boolean appDimatikan(String pkg) {
-        return getSharedPreferences("pengaturan", MODE_PRIVATE)
+        return Pengaturan.ambil(this)
                 .getStringSet("app_mati", java.util.Collections.<String>emptySet()).contains(pkg);
     }
 
@@ -2538,7 +2597,7 @@ public class IslandService extends NotificationListenerService {
      * "normal" (pil kecil + chat langsung tampil 3 detik).
      */
     String modeGame() {
-        return getSharedPreferences("pengaturan", MODE_PRIVATE).getString("mode_game2", "poco");
+        return Pengaturan.ambil(this).getString("mode_game2", "poco");
     }
 
     /** Pil di lubang kamera saat layar penuh (posisi dari DisplayCutout, ikut rotasi). */
@@ -2594,6 +2653,8 @@ public class IslandService extends NotificationListenerService {
             if (alasan == null && (fullscreen || sesiGame || intipGame || getResources().getConfiguration()
                     .orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE))
                 alasan = "sedang main game / layar miring";
+            // Pulau asli tidak menampilkan chat di layar kunci (terukur v28.2): langsung pil sendiri.
+            if (alasan == null && layarKunci) alasan = "layar kunci";
             if (alasan != null) {
                 log("Pulau asli tidak dipakai (" + alasan + "): pakai pil sendiri");
                 return false;

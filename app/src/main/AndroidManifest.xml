@@ -17,11 +17,23 @@
         <package android:name="com.instagram.android"/>
         <package android:name="org.telegram.messenger"/>
         <package android:name="com.facebook.orca"/>
+        <!-- v28.2: aplikasi kamera (pil disembunyikan saat kamera dibuka) -->
+        <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA"/></intent>
+        <intent><action android:name="android.media.action.STILL_IMAGE_CAMERA_SECURE"/></intent>
+        <intent><action android:name="android.media.action.VIDEO_CAMERA"/></intent>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent>
+        <!-- v28.2: nama & ikon app di daftar "App yang ditampilkan" (bukan nama paket mentah) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN"/>
+            <category android:name="android.intent.category.LAUNCHER"/>
+        </intent>
     </queries>
 
     <application
         android:label="@string/app_name"
-        android:theme="@android:style/Theme.Material.Light">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity android:name=".MainActivity" android:exported="true"
             android:excludeFromRecents="true">
@@ -33,6 +45,7 @@
 
         <service
             android:name=".IslandService"
+            android:directBootAware="true"
             android:exported="true"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
@@ -41,6 +54,7 @@
         </service>
         <service
             android:name=".IslandA11y"
+            android:directBootAware="true"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
